@@ -35,7 +35,7 @@ function wing(A,M,o){
  if(word&&A.full){const[t,col]=word,w=.9,hh=.9*96/768,b=flap?[fx,fy,flap[2],flap[3]]:[x,y,ch,ang],g=new THREE.Mesh(new THREE.PlaneGeometry(w,hh),new THREE.MeshStandardMaterial({transparent:true,roughness:.5,map:A.text(t,col,768,96),polygonOffset:true,polygonOffsetFactor:-2}));g.rotation.set(0,-Math.PI/2,0);g.rotation.order='ZYX';g.rotation.z=Math.PI/2-b[3]-.0;const[px,py]=te(b[0],b[1],b[2]*.1,b[3]);g.position.set(px-Math.sin(b[3])*.03,py-Math.cos(b[3])*.03-.004,0);if(o.show)A.add(g)}
 }
 
-const list={wing};
+const list={wing,ramp,rain,bars,hex,hook};
 /* one line of light from side to side that turns down at both ends; one big pipe in the middle */
 list.flame={prof:[[.38,.03],[.46,0],[.53,.0],[.57,.055]],edge:[[.38,.03],[.5,.0],[.66,.0],[.76,.03],[.81,.055]],round:.028,
  holes:[[[.6,.425,.875,.425,.895,.58,.88,.72,.79,.72,.71,.6,.6,.52],.16,{r:.03}],[[-.53,.41,.53,.41,.53,.515,-.53,.515],.2,{r:.02,one:1}]],
