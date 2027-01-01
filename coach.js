@@ -62,7 +62,7 @@ function make(s,p,kit,H){
  /* the shell. bow = [how far the corners of the nose lie behind its tip, power, same for the tail, power]; each of the two lengths may be a function of the way across. bulge = [function of the way across: how far the nose stands out there, over this length] */
  B.shell=(o,base)=>{const[bf,pf,br,pr]=o.bow,w=o.w0||.95,fb=typeof bf==='function'?bf:z=>bf*(z/w)**pf,[bu,lu]=o.bulge||[()=>0,1],rb=typeof br==='function'?br:z=>br*(z/w)**pr,F=(u,y,z)=>[u-fb(abs(z))*ss(xf-(o.lf||1),xf,u)+bu(abs(z))*ss(xf-lu,xf,u)+rb(abs(z))*ss(xr+(o.lr||.8),xr,u),y,z];
   // real: the lines give true places along the car; the bow of nose and tail is taken out again here
-  const lines=!o.real?o.lines:o.lines.map(([k,...l])=>{const on=(x,z)=>{let a=xr,b=xf;for(let i=0;i<26;i++){const m=(a+b)/2;if(F(m,0,z)[0]>x)b=m;else a=m}return(a+b)/2},e=p=>p[0]>=xf-1e-6||p[0]<=xr+1e-6,z=x=>track(l,2)(x)[1];return[typeof k==='number'?k:k.map(q=>e(q)?q:[on(q[0],z(q[0])),...q.slice(1)]),...l.map(p=>e(p)?p:[on(p[0],p[2]),...p.slice(1)]).filter((p,i,a)=>e(l[i])||(p[0]<xf-.03&&p[0]>xr+.03))]});
+  const lines=!o.real?o.lines:o.lines.map(([k,...l])=>{const on=(x,z)=>{let a=xr,b=xf;for(let i=0;i<26;i++){const m=(a+b)/2;if(F(m,0,z)[0]>x)b=m;else a=m}return(a+b)/2},e=p=>p[0]>=xf-1e-6||p[0]<=xr+1e-6,z=x=>track(l,2)(x)[1];return[typeof k==='number'?k:k.map(q=>e(q)?q:[on(q[0],z(q[0])),...q.slice(1)]),...l.map(p=>e(p)?p:[on(p[0],p[2]),...p.slice(1)]).filter((p,i,a)=>e(l[i])||(p[0]<xf-(o.tip??.03)&&p[0]>xr+.03))]});
   return B.body=B.net({u:[xr,xf],sg:-1,frame:F,...o,lines},base)};
  B.cabin=(o,base)=>B.cab=B.net({sg:-1,frame:(u,y,z)=>[u,y,z],...o},base);
  /* one end of the car. lines run across: [across, up, how far out of the plane of the end] */

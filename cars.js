@@ -9,7 +9,7 @@ const M={};
 function mats(){
  if(M.carbon)return;
  const P=(c,r,m,o)=>new THREE.MeshPhysicalMaterial({color:c,roughness:r,metalness:m,...o});
- M.carbon=P('#16191c',.55,0,{envMapIntensity:.55,specularIntensity:.6});M.black=P('#07080a',.85,0);M.hole=new THREE.MeshBasicMaterial({color:'#030405'});
+ M.carbon=P('#14181c',.6,0,{envMapIntensity:.5,specularIntensity:.5,specularColor:new THREE.Color('#aac6ff')});M.black=P('#07080a',.85,0);M.hole=new THREE.MeshBasicMaterial({color:'#030405'});
  M.glass=P('#04070a',.04,.1,{envMapIntensity:.5});M.rubber=P('#17181a',.82,0);M.tread=P('#303234',.95,0);M.soot=P('#1c1d20',.7,.4,{side:2,envMapIntensity:.5});M.rim=P('#22252a',.3,.85);M.steel=P('#b4b9be',.28,1);M.disc=P('#6d7176',.4,.9);M.chrome=P('#e4e8ec',.12,1);
  M.head=new THREE.MeshStandardMaterial({color:'#fff',emissive:'#e8f4ff',emissiveIntensity:2.2});
  M.gloss=P('#0a0b0d',.16,.1,{clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.8});M.lens=P('#3a0207',.12,.1,{clearcoat:1,envMapIntensity:.9});M.gun=P('#4a4f55',.34,.9,{side:2});M.ti=P('#7f8aa6',.24,1,{side:2});M.gold=P('#b98a3c',.3,.95);M.inner=P('#0d0e10',.7,.2,{side:2});M.dark=P('#050607',.9,0,{side:2,envMapIntensity:.35});

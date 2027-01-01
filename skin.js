@@ -52,7 +52,7 @@ function net(o,full,M,add){
    mesh:(p,c=-.02,k={})=>{for(const f of k.one?[map]:[map,sym])add(Shape.sheet(Shape.round(p,k.r??.012,full?3:1),{map:(a,b)=>f(a,b,c),L:full?.1:.2,uv:(a,b)=>[a/(k.s||.021),b/(k.s||.021)/1.734]}),full?M.mesh:M.carbon)}};return T},
   /* everything is cut and becomes geometry. base = material of the rest */
   build(base){
-   const Lu=(o.L||.045)*(full?1:o.rough||3.2),Ls=(o.Ls||.035)*(full?1:o.rough||3),us=[];{const k=max(1,ceil((ub-ua)/Lu));for(let i=0;i<=k;i++)us.push(lerp(ua,ub,i/k));for(const x of o.ux||[])if(us.every(u=>abs(u-x)>.004))us.push(x);us.sort((a,b)=>a-b)}
+   const Lu=(o.L||.045)*(full?1:o.rough||3.2),Ls=(o.Ls||.035)*(full?1:o.rough||3),us=[];{const k=max(1,ceil((ub-ua)/Lu));for(let i=0;i<=k;i++)us.push(lerp(ua,ub,i/k));for(const x of o.ux||[])if(us.every(u=>abs(u-x)>.002))us.push(x);us.sort((a,b)=>a-b)}
    const ls=[0];for(let i=0;i<n-1;i++){let l=0;for(let k=0;k<=12;k++){const c=sect(lerp(ua,ub,k/12)).P;l=max(l,hypot(c[i][0]-c[i+1][0],c[i][1]-c[i+1][1]))}const k=clamp(ceil(l/Ls),full?3:1,16),d=min(.008/max(.02,l),.2/k),ka=full&&[0,1,2,3,4].some(j=>K[i](lerp(ua,ub,j/4))>.02),kb=full&&[0,1,2,3,4].some(j=>K[i+1](lerp(ua,ub,j/4))>.02);if(ka&&(i>0||!o.mirror||1))ls.push(i+d);for(let j=1;j<k;j++)ls.push(i+j/k);if(kb)ls.push(i+1-d);ls.push(i+1)}
    const sides=cuts.some(r=>r.q)?[1,-1]:[0];
    for(const q of sides){const sets=weave(us,ls,[...cuts.filter(r=>!r.q||!q||r.q===q),...(S.keep?[S.keep]:[])],base);for(const[m,g]of sets)for(const k of q?[q]:[1,-1]){if(!o.mirror&&k<0&&!q)continue;{add(finish(g,k,m),m);if(full&&S.lined&&m!==M.pane)add(finish(g,k,M.well),M.well)}}
