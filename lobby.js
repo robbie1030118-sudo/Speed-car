@@ -30,14 +30,24 @@ function bottle(free){
  if(!S.nitro)return h('div',{cls:'line'},Art.icon('nitro'),h('span',{},'沒有氮氣了'),S.coins>=Store.NITRO[0].price?h('button',{type:'button',cls:'alt',k:'nbuy',on:()=>{Store.buyNitro(S,0);S.take=true;api.ding();keep();draw()}},'買一瓶 ',coins(Store.NITRO[0].price)):h('small',{},'金幣不夠買一瓶'));
  return h('label',{cls:'line sw'},h('input',{type:'checkbox',id:'take',checked:S.take,onchange:e=>{S.take=e.target.checked;keep()}}),Art.icon('nitro'),h('span',{},'帶氮氣上場'),h('small',{},'剩 '+S.nitro+' 瓶，用了才扣'))}
 
+/* ---------- the Google account ---------- */
+/* the way in: the button of Google, or where Google lets nobody sign in, a link to the page where it does. The progress goes along in the address, so that has to be fresh */
+function google(k,first){
+ const g=Art.icon('google');if(Account.able)return h('button',{type:'button',cls:'g',k,on(){first?.();Account.login()}},g,h('span',{},{wait:'登入中…',bye:'登出中…'}[Account.st]||'使用 Google 帳號登入'));
+ const a=h('a',{cls:'g',k,href:Account.WEB},g,h('span',{},'到網頁版用 Google 登入')),load=()=>{a.href=Account.WEB+'#bring='+api.pack()};load();a.onpointerdown=a.onfocus=load;return a}
+function account(){
+ const{st,err,user:u,able}=Account;
+ if(st==='in'||st==='sync')return h('div',{cls:'acc'},Art.icon('google'),h('div',{},h('b',{},u.name||'Google 帳號'),u.mail&&h('small',{},u.mail),h('small',{cls:err?'bad':''},st==='sync'?'正在讀取雲端的進度…':err?'雲端連不上（'+err+'），進度先存在這台裝置，連上後會自動存':'進度存在雲端，換手機或電腦登入都能接著玩')),h('button',{type:'button',cls:'alt',k:'bye',on:Account.logout},'登出'));
+ return h('div',{cls:'acc out'},h('div',{},h('b',{},able?'還沒登入':'Google 登入在網頁版'),h('small',{},able?'進度只存在這台裝置。登入後，換手機或電腦都能接著玩，也能加好友。':(window.claude?.use?'這裡的進度存在 claude.ai 帳號裡。':'這裡的進度只存在這個瀏覽器。')+'網頁版可以登入、加好友、1 對 1，車和金幣會一起搬過去。')),google('ga'))}
+
 /* ---------- views: title, body, foot ---------- */
 const VIEW={
 me:{title:'戰績',draw(b){
  api.online(); // whoever gives their code away wants to be found
  const t=Store.tier(S.rank.n),s=S.stat,rows=[['出賽',num(s.race)+' 場'],['冠軍',num(s.win)+' 次'],['前三名',num(s.pod)+' 次'],['冠軍率',s.race-s.duel?Math.round(s.win/(s.race-s.duel)*100)+'%':'還沒有'],['排位賽',num(s.rrace)+' 場'],['1 對 1',s.duel?s.dwin+' 勝 '+(s.duel-s.dwin)+' 敗':'還沒比過'],['跑過',num(s.km/1000)+' 公里'],['甩尾',num(s.drift)+' 公尺']];
  b.append(h('div',{cls:'who'},h('button',{type:'button',cls:'mug',k:'mug','aria-label':'換頭像',on:()=>go('faces')},Art.face(S.face),h('span',{},'換頭像')),
-  h('div',{},h('label',{for:'nick'},'名字'),h('input',{id:'nick',k:'nick',type:'text',value:S.name,maxlength:10,autocomplete:'off',spellcheck:'false',onchange:e=>{S.name=Store.nick(e.target.value);e.target.value=S.name;keep();api.hello()},onkeydown:e=>{if(e.key==='Enter')e.target.blur()}}),h('p',{},'好友代碼 ',h('b',{},S.id))),
-  h('div',{cls:'tier'},Art.badge(t),h('span',{cls:'ink'},t.name))),
+  h('div',{},h('label',{for:'nick'},'名字'),h('input',{id:'nick',k:'nick',type:'text',value:S.name,maxlength:10,autocomplete:'off',spellcheck:'false',onchange:e=>{S.name=Store.nick(e.target.value);e.target.value=S.name;keep();api.hello()},onkeydown:e=>{if(e.key==='Enter')e.target.blur()}}),Net.KIND==='room'?h('p',{},'好友代碼 ',h('b',{},S.id)):Account.st==='in'&&h('p',{},'朋友搜尋這個名字就能找到你')),
+  h('div',{cls:'tier'},Art.badge(t),h('span',{cls:'ink'},t.name))),account(),
   h('dl',{cls:'facts'},rows.map(([a,v])=>h('div',{},h('dt',{},a),h('dd',{},v)))),
   h('h3',{},'各賽道最佳成績'),h('ul',{cls:'rows'},api.TRACKS.map(r=>{const l=[0,1,2,'r'].map(d=>[d,api.best[r.id+d]]).filter(q=>q[1]).sort((x,y)=>x[1].t-y[1].t)[0];return h('li',{},h('span',{},r.name),l?[h('small',{},l[0]==='r'?'排位':api.DIFF[l[0]][0]),h('b',{},api.fmt(l[1].t))]:h('small',{},'還沒跑過'))})),
   ...(S.log.length?[h('h3',{},'最近的比賽'),h('ul',{cls:'rows'},S.log.map(l=>{const r=api.TRACKS.find(q=>q.id===l.r);return h('li',{},h('span',{},(r?r.name:'')+(l.w?' 對 '+l.w:'')),h('small',{},{free:'一般場',rank:'排位',duel:'1 對 1'}[l.m]||''),h('b',{},l.m==='duel'?(l.p===1?'勝':'敗'):'第 '+l.p+' 名'))}))]:[]))}},
@@ -109,7 +119,8 @@ const veil=()=>{$('veil').hidden=$('gift').hidden&&$('call').hidden}; // behind 
 
 /* ---------- moving between views ---------- */
 function top(){ // plate, purse and dots
- const t=Store.tier(S.rank.n);$('meF').replaceChildren(Art.face(S.face));$('meN').textContent=S.name;$('meT').replaceChildren(h('i',{cls:'gem',css:'background:'+t.color}),t.name+(t.of?' '+t.star+' 星':' '+t.star+' 星'));
+ const t=Store.tier(S.rank.n);$('meF').replaceChildren(Art.face(S.face));$('meN').textContent=S.name;$('meT').replaceChildren(h('i',{cls:'gem',css:'background:'+t.color}),t.name+' '+t.star+' 星',...(Account.st==='in'?[Art.icon('cloud',Account.err?'bad':'')]:[]));
+ const a=Account.st,out=a!=='in'&&a!=='sync',q=out?a:'';document.body.classList.toggle('guest',out);if($('gin').dataset.st!==q){$('gin').dataset.st=q;$('gin').replaceChildren(...(out?[google('gin')]:[]))}
  $('pC').textContent=num(S.coins);$('pB2').textContent=S.nitro;
  const n=Store.waiting(S),c=api.calls?.()||0;for(const[i,v]of[['dE',n],['dF',c]]){$(i).hidden=!v;$(i).textContent=v}
  $('cN').textContent=Cars.LIST[S.car].name;$('cK').textContent=Store.CARS[S.car].kind}
@@ -140,7 +151,7 @@ function scene(){
  return base}
 /* part of the screen that is free for the car: x, y, width, height */
 function room(W,H){
- if(at==='home'||at==='mode'){const low=H<=520;return W<=620?{x:0,y:150,w:W,h:H-330}:{x:W*.12,y:low?20:60,w:W*.76,h:H-(low?70:190)}}
+ if(at==='home'||at==='mode'){const low=H<=520;return W<500||W<=620&&H>400?{x:0,y:150,w:W,h:H-330}:{x:W*.12,y:low?20:60,w:W*.76,h:H-(low?70:190)}}
  const r=$('panel').getBoundingClientRect();return r.width>W*.9?{x:0,y:58,w:W,h:Math.max(90,r.top-58)}:{x:0,y:70,w:r.left,h:H-90}}
 
 function init(save,a){
@@ -148,5 +159,5 @@ function init(save,a){
  const ic={bEvent:'event',bShop:'shop',bGarage:'garage',bFriends:'friends'};for(const i in ic){$(i).prepend(Art.icon(ic[i]));$(i).onclick=()=>go(ic[i])}
  $('me').onclick=()=>go('me');$('purse').onclick=()=>go('shop',{tab:'nitro'});$('pC').before(Art.icon('coin'));$('pB2').before(Art.icon('nitro'));$('back').prepend(Art.icon('back'));$('back').onclick=back;$('mBack').prepend(Art.icon('back'));$('mBack').onclick=back;
  $('bStart').onclick=()=>{api.click();go('mode')};$('mFree').onclick=()=>{api.click();go('free')};$('mRank').onclick=()=>{api.click();go('rank')};top()}
-return{init,go,back,draw,top,note,veil,bottle,scene,room,h,get at(){return at},get arg(){return arg},renew(s){S=s;top();if(VIEW[at])draw()},raced(){road=null}};
+return{init,go,back,draw,top,note,veil,bottle,google,scene,room,h,get at(){return at},get arg(){return arg},renew(s){S=s;top();if(VIEW[at])draw()},raced(){road=null}};
 })();

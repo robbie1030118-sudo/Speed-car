@@ -87,14 +87,17 @@ const EVEN=perf(0);
 const bars=(id,kit)=>{const p=perf(id,kit);return[['極速',(p.v-.94)/.15],['加速',(p.a-.8)/.48],['過彎',(p.g-.9)/.25],['耐撞',1-p.hit*.86],['氮氣',(p.boost*p.burn-.5)/.9]].map(([n,v])=>[n,clamp(v,.05,1)])};
 
 /* ---------- the save ---------- */
-const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',CODE=/^[A-HJKMNP-Z2-9]{6}$/; // no letters that look like digits
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',CODE=/^[A-HJKMNP-Z2-9]{6}$/, // no letters that look like digits
+ UID=/^[A-Za-z0-9]{20,40}$/,known=c=>CODE.test(c)||UID.test(c); // a player is known by their Google account on the web page, by their code on claude.ai
 const code=()=>{const a=new Uint32Array(6);crypto.getRandomValues(a);return[...a].map(v=>ABC[v%ABC.length]).join('')};
 /* names come from people, also from other people: short, one line, no invisible characters */
 const nick=(v,d='車手')=>([...(typeof v==='string'?v:'').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu,'').replace(/\s+/gu,' ').trim()].slice(0,10).join('').trim()||d);
+/* a name as the search sees it, and all pieces of it: whoever types one of them finds the player */
+const plain=v=>String(v??'').normalize('NFKC').trim().toLowerCase().slice(0,16),pieces=v=>{const c=[...plain(v)],o=new Set();for(let i=0;i<c.length;i++)for(let j=i+1;j<=c.length;j++)o.add(c.slice(i,j).join(''));return[...o].slice(0,160)};
 const fresh=()=>({v:1,at:0,id:code(),name:'車手',face:'h1',faces:[],coins:1200,nitro:2,cars:[0],car:0,rig:0,parts:[],kit:{},day:{n:0,last:''},got:[],rank:{n:0,best:0},
  stat:{race:0,win:0,pod:0,km:0,drift:0,rrace:0,rwin:0,duel:0,dwin:0,roads:[]},log:[],friends:[],out:[],take:true});
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},arr=v=>Array.isArray(v)?v:[],uniq=a=>[...new Set(a)];
-const friend=f=>CODE.test(obj(f).c)?{c:f.c,n:nick(f.n),a:face(f.a)?f.a:'h1',r:whole(f.r,0,999),w:whole(f.w,0,9999),l:whole(f.l,0,9999)}:null;
+const friend=f=>known(obj(f).c)?{c:f.c,n:nick(f.n),a:face(f.a)?f.a:'h1',r:whole(f.r,0,999),w:whole(f.w,0,9999),l:whole(f.l,0,9999)}:null;
 /* a save from disk, from the account or from an older version becomes a whole one. Fields this version does not know are kept */
 function mend(raw){
  const d=fresh(),s={...d,...obj(raw)};
@@ -107,8 +110,25 @@ function mend(raw){
  const n=whole(obj(s.rank).n,0,999);s.rank={n,best:Math.max(n,whole(obj(s.rank).best,0,999))};
  const t=obj(s.stat);s.stat={...d.stat};for(const k in d.stat)if(k!=='roads')s.stat[k]=whole(t[k],0,1e9);s.stat.roads=uniq(arr(t.roads).filter(r=>typeof r==='string')).slice(0,40);
  s.log=arr(s.log).filter(l=>l&&typeof l==='object').slice(0,12);s.friends=arr(s.friends).map(friend).filter(f=>f&&f.c!==s.id).filter((f,i,a)=>a.findIndex(g=>g.c===f.c)===i).slice(0,60);
- s.out=arr(s.out).filter(o=>o&&CODE.test(o.to)&&['ask','yes','bye'].includes(o.k)).slice(0,60);s.take=s.take!==false;return s}
+ s.out=arr(s.out).filter(o=>o&&known(o.to)&&['ask','yes','bye'].includes(o.k)).slice(0,60);s.take=s.take!==false;return s}
 const has=(s,id)=>face(id)?.from==='free'||s.faces.includes(id);
+/* a = the save here, b = one that comes along from another page. Both belong to the same player: nothing that is owned gets lost, and what both have does not count twice */
+function merge(a,b){
+ a=mend(a);b=mend(b);const s=mend(b),top=(x,y)=>Math.max(x,y),main=b.stat.race>=a.stat.race?b:a,id=a.friends.length||a.out.length?a.id:b.id; // a code that friends use already stays
+ s.id=id;s.name=b.name!==nick('')?b.name:a.name;s.face=b.face!=='h1'?b.face:a.face;s.coins=top(a.coins,b.coins);s.nitro=top(a.nitro,b.nitro);
+ for(const k of['cars','parts','faces','got'])s[k]=uniq([...a[k],...b[k]]);s.car=main.car;s.rig=main.rig;s.kit={};for(const i of s.cars)if(a.kit[i]||b.kit[i])s.kit[i]={...a.kit[i],...b.kit[i]};
+ s.day={n:top(a.day.n,b.day.n),last:a.day.last>b.day.last?a.day.last:b.day.last};s.rank={n:top(a.rank.n,b.rank.n),best:top(a.rank.best,b.rank.best)};
+ for(const k in s.stat)s.stat[k]=k==='roads'?uniq([...a.stat.roads,...b.stat.roads]):top(a.stat[k],b.stat[k]);s.log=uniq([...b.log,...a.log].map(l=>JSON.stringify(l))).slice(0,12).map(l=>JSON.parse(l));
+ const one=(l,k)=>l.filter((o,i)=>o[k]!==id&&l.findIndex(p=>p[k]===o[k])===i);s.friends=one([...a.friends,...b.friends],'c').slice(0,60);s.out=one([...a.out,...b.out],'to').filter(o=>o.k!=='ask'||!s.friends.some(f=>f.c===o.to)).slice(0,60);
+ return s}
+/* is there anything in this save that somebody would miss */
+const played=s=>s.stat.race>0||s.cars.length>1||s.parts.length>0||s.day.n>0||s.coins!==1200;
+/* a save with its best times as one word for an address, and back. Such a word is good for a quarter of an hour, so that nobody else can go on with it later */
+const pack=(s,best={},t=Date.now())=>{const b={};for(const k in best)b[k]=[+(+best[k].t).toFixed(3),+(+best[k].l).toFixed(3)];
+ return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({v:1,t,s:{...s,log:s.log.slice(0,6)},b})))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+function unpack(w,now=Date.now()){
+ try{const q=obj(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(w).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))));if(q.v!==1||!obj(q.s).v)return null;if(!(Math.abs(now-q.t)<9e5))return{late:true};
+  const best={};for(const[k,v]of Object.entries(obj(q.b)).slice(0,60))if(/^[a-z0-9]{2,12}$/.test(k)&&Array.isArray(v)&&v[0]>1&&v[1]>1&&v[0]<1e5&&v[1]<1e5)best[k]={t:v[0],l:v[1]};return{save:mend(q.s),best}}catch{return null}}
 
 /* ---------- buying and changing. They answer true when it worked ---------- */
 const spend=(s,n)=>s.coins>=n?(s.coins-=n,true):false;
@@ -123,6 +143,6 @@ function book(s,r){const t=s.stat;t.race++;t.km+=Math.round(r.km*1000);t.drift+=
  if(r.mode==='duel'){t.duel++;if(r.win)t.dwin++}else{if(r.place===1)t.win++;if(r.place<=3)t.pod++;if(r.mode==='rank'){t.rrace++;if(r.place===1)t.rwin++}}
  s.log.unshift({m:r.mode,r:r.road,p:r.place,t:Math.round(r.t*100)/100,d:today(),c:r.coins||0,...(r.who?{w:nick(r.who)}:{})});s.log.length=Math.min(12,s.log.length)}
 
-return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,friend,has,buyCar,buyNitro,buyFace,owns,buyPart,fit,book};
+return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,buyNitro,buyFace,owns,buyPart,fit,book};
 })();
 if(typeof module!=='undefined')module.exports=Store;

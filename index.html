@@ -42,6 +42,10 @@ body:not(.room) #back0{display:none}
 .gem{width:12px;height:12px;transform:rotate(45deg) scale(.85);flex:none}
 #purse{position:fixed;left:16px;top:98px;min-height:44px;padding:4px 18px 4px 10px;gap:7px;font:italic 800 21px/1 var(--num);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 #purse .ico{width:24px;height:24px}#purse .ico+span+.ico{margin-left:10px}#purse:focus-visible{outline-offset:-4px}
+#meT .ico{width:17px;height:17px;color:#8ee0a4}#meT .bad,.bad{color:#ffb35c}
+/* signing in with Google: white, as Google asks for */
+.g{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 18px 0 12px;background:#fff;color:#1f1f1f;font:700 15px/1.2 var(--sans);text-decoration:none;cursor:pointer}.g:hover{background:#e9edf3}.g .ico{width:22px;height:22px}
+#gin{position:fixed;left:16px;top:150px}#gin:empty{display:none}
 .corner{position:fixed;display:flex;gap:10px}
 .corner button{position:relative;display:flex;align-items:center;gap:10px;background:var(--ink);padding:8px 20px 8px 14px;min-height:64px;font:400 29px/1 var(--brush)}
 .corner button:hover{background:#2a2f34}
@@ -132,8 +136,13 @@ input[type=text]{width:100%;min-height:46px;border:2px solid var(--line);backgro
 .rules{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.rules li{display:flex;justify-content:space-between;gap:8px;background:var(--tile);padding:7px 12px;font-size:15px;font-weight:700}.rules b{font-size:20px;line-height:1.2}
 
 /* friends */
-.code{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 14px;background:var(--tile);padding:10px 14px}.code b{font-size:40px;line-height:1.05;letter-spacing:.1em}.code span{font-size:14px;color:var(--soft)}.code .alt{grid-area:1/2/3/3;background:#414850}
-.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.add label{grid-column:1/-1;font-weight:700}.add input{text-transform:uppercase;letter-spacing:.12em}.add .go{min-height:46px;font-size:17px}
+.code{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 14px;background:var(--tile);padding:10px 14px}.code b{font-size:40px;line-height:1.05;letter-spacing:.1em}.code span{font-size:14px;color:var(--soft)}.code .alt{grid-area:1/2/3/3;background:#414850}.code.name b{font-size:27px;line-height:1.3;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.add label{grid-column:1/-1;font-weight:700}.caps input{text-transform:uppercase;letter-spacing:.12em}.add .go{min-height:46px;font-size:17px}
+.send{display:grid;gap:6px;justify-items:stretch}.send small{text-align:center}
+.move{background:var(--paper);color:var(--ink);padding:14px 16px;display:grid;gap:8px}.move b{font-size:21px;line-height:1.3}.move p{margin:0;line-height:1.55}.move small{color:#4b4a44;overflow-wrap:anywhere}.acts .g{flex:1 1 100%;min-height:54px;font-size:17px}.move .g{min-height:54px;font-size:17px;box-shadow:0 0 0 1px #b9b19f}
+.acc{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--tile);padding:10px 12px}.acc>.ico{width:30px;height:30px}.acc b{display:block;font-size:19px;line-height:1.3;overflow:hidden;text-overflow:ellipsis}.acc small{display:block;overflow-wrap:anywhere}.acc .bad{color:#ffb35c}.acc .alt{background:#414850}.acc.out{grid-template-columns:minmax(0,1fr)}.acc.out .g{min-height:50px;font-size:16px}
+details>*+*{margin-top:10px}#body details>h3{margin:16px 0 8px}summary{min-height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--tile);font-weight:700;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"";width:9px;height:9px;margin-left:auto;border:solid currentColor;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-3px,-3px)}details[open]>summary::after{transform:rotate(225deg) translate(-3px,-3px)}details>*+*{margin-top:10px}
+.field{display:grid;gap:4px;margin-top:12px}.field span{font-size:14px;font-weight:700}
 .pals{list-style:none;margin:0;padding:0;display:grid;gap:8px}.pals li{display:grid;grid-template-columns:54px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--tile);padding:6px 8px 6px 6px}.pals .face{width:54px}.pals .ask{background:var(--paper);color:var(--ink)}.pals .ask small{color:#4b4a44}
 .pals span{display:block;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pals small{display:flex;align-items:center;gap:6px;font-size:13px}.pals .dot{width:10px;height:10px;border-radius:50%;background:#7c858d;flex:none}.pals .on .dot,.pals .dot.on{background:#45d36c}
 .pals .go,.pals .alt{min-height:46px;font-size:16px;padding:0 14px}.pals .ask .alt{background:#d9cfba;color:var(--ink)}.pals .x{width:46px;padding:0}
@@ -174,7 +183,7 @@ input[type=text]{width:100%;min-height:46px;border:2px solid var(--line);backgro
 #tools{position:fixed;right:16px;top:16px;display:flex;gap:8px}
 #tools button{width:48px;background:#14242b;display:grid;place-items:center;padding:0}
 #tools svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.room #tools{right:auto;left:16px;top:150px}.room:not([data-at=home]) #tools{display:none}
+.room #tools{right:auto;left:16px;top:150px}.room.guest #tools{top:204px}.room:not([data-at=home]) #tools{display:none}
 .room #tools button{background:var(--ink);width:46px;min-height:44px}
 #big{position:absolute;inset:22% 0 auto;text-align:center;font-size:clamp(90px,20vw,170px);line-height:1;color:#fff;-webkit-text-stroke:10px #14242b;paint-order:stroke fill}
 #toast{position:absolute;left:0;right:0;top:19%;text-align:center;font-weight:900;font-size:24px;-webkit-text-stroke:6px #14242b;paint-order:stroke fill;transition:opacity .25s;opacity:0}
@@ -217,10 +226,11 @@ ol.list{list-style:none;margin:0;padding:0}
 @media(min-width:900px){#done{left:auto;right:5vw;transform:translateY(-50%)}}
 @media(max-width:1000px){.corner button{font-size:25px;padding-right:16px}#bStart{width:270px;height:98px;font-size:54px}#tag b{font-size:32px}}
 @media(max-width:820px) and (min-width:621px){.who{grid-template-columns:96px minmax(0,1fr)}.who .mug{width:96px}.who .tier{display:none}.days{grid-template-columns:repeat(3,minmax(0,1fr))}.days .big{grid-column:1/-1;min-height:150px}}
-@media(max-width:620px){
+/* small screens: upright phones and narrow windows here, phones on their side below. Even the smallest one on its side has no room for the upright arrangement */
+@media(max-width:499px),(max-width:620px) and (min-height:401px){
  #enso{width:94vw}
  #me{left:10px;top:10px;padding-right:18px;gap:9px}#meF{width:50px;height:50px}#meN{font-size:16px;max-width:112px}#meT{font-size:13px}
- #purse{left:10px;top:82px;font-size:19px}.room #tools{left:10px;top:134px}
+ #purse{left:10px;top:82px;font-size:19px}#gin{left:10px;top:136px}.room #tools{left:10px;top:134px}.room.guest #tools{top:190px}
  #right{right:10px;top:10px}.corner{gap:8px}.corner button{font-size:22px;padding:6px 12px 6px 9px;gap:7px;min-height:56px}.corner .ico{width:30px;height:30px}
  #left{left:10px;bottom:calc(12px + env(safe-area-inset-bottom))}#left button{flex-direction:column;justify-content:center;gap:3px;width:78px;padding:7px 2px 8px;font-size:23px;min-height:76px}
  #bStart{right:2px;bottom:calc(4px + env(safe-area-inset-bottom));width:196px;height:92px;font-size:48px}
@@ -243,8 +253,9 @@ ol.list{list-style:none;margin:0;padding:0}
  .pals li{grid-template-columns:46px minmax(0,1fr) auto auto;gap:8px}.pals .face{width:46px}.pals .go,.pals .alt{padding:0 11px;font-size:15px}
 }
 @media(max-width:380px){.days .ink{font-size:20px;padding:8px 6px 9px}.days .big .ink{font-size:25px}.facts div{padding:8px}.facts dd{font-size:19px}#bStart{width:172px;font-size:43px}.who .tier{display:none}.who{grid-template-columns:92px minmax(0,1fr)}.corner button{font-size:20px}#left button{width:72px}}
-@media(max-height:520px) and (min-width:621px){
- #enso{width:88vh}#me{top:8px}#meF{width:44px;height:44px}#purse{top:72px}.room #tools{top:122px}#right{top:8px;gap:7px}.corner button{min-height:50px;font-size:23px;padding-block:4px}.corner .ico{width:30px;height:30px}
+@media(max-height:400px) and (min-width:500px) and (max-width:620px){#tag{display:none}}
+@media(max-height:520px) and (min-width:621px),(max-height:400px) and (min-width:500px){
+ #enso{width:88vh}#me{top:8px}#meF{width:44px;height:44px}#purse{top:72px}#gin{top:122px}.room #tools{top:122px}.room.guest #tools{top:172px}#right{top:8px;gap:7px}.corner button{min-height:50px;font-size:23px;padding-block:4px}.corner .ico{width:30px;height:30px}
  #left{bottom:10px}#bStart{width:220px;height:80px;font-size:45px;bottom:2px}#tag{bottom:8px}#tag b{font-size:25px}#tag span{display:none}
  #mode{padding-top:6px;gap:4px}#mT{width:min(56vw,440px)}#two .w{top:5%;max-height:46%}#two .c{width:88%;bottom:12%}#mFree .c{left:auto;right:-4%}#two span{font-size:14px}
  #panel{width:54vw}#panel header{padding:6px 12px 2px}#pT{font-size:27px;padding:7px 24px 10px}#body{padding:4px 12px 10px;gap:8px}#foot{padding:7px 12px;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}#foot .about{display:none}#foot .go,#foot .alt{min-height:46px;font-size:17px;grid-column:2}#foot .bars{grid-column:1}#foot .go:only-child{grid-column:1/-1}.roadbig{min-height:110px}
@@ -263,6 +274,7 @@ ol.list{list-style:none;margin:0;padding:0}
 <main id="home" aria-label="大廳">
   <button id="me" class="plaque" aria-label="我的頭像和戰績"><span id="meF"></span><span><span id="meN"></span><span id="meT"></span></span></button>
   <button id="purse" class="plaque" aria-label="金幣和氮氣，點一下去商城"><span id="pC">0</span><span id="pB2">0</span></button>
+  <div id="gin"></div>
   <nav class="corner" id="right" aria-label="活動和商城"><button id="bEvent">活動中心<em id="dE" hidden></em></button><button id="bShop">商城</button></nav>
   <nav class="corner" id="left" aria-label="車庫和好友"><button id="bGarage">車庫</button><button id="bFriends">好友<em id="dF" hidden></em></button></nav>
   <button id="bStart">開始</button>
@@ -327,6 +339,7 @@ ol.list{list-style:none;margin:0;padding:0}
 <script src="circuits.js" charset="utf-8"></script>
 <script src="world.js" charset="utf-8"></script>
 <script src="view.js" charset="utf-8"></script>
+<script src="account.js" charset="utf-8"></script>
 <script src="net.js" charset="utf-8"></script>
 <script src="lobby.js" charset="utf-8"></script>
 <script src="game.js" charset="utf-8"></script>

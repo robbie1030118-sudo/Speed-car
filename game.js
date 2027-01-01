@@ -25,25 +25,50 @@ const take=o=>{if(Number.isInteger(o.diff))G.diff=clamp(o.diff,0,2);if(typeof o.
 const mine=()=>({trk:TRACKS[G.track].id,car:S.car,rig:S.rig,diff:G.diff,sound:G.sound});
 const stored=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const old=stored('speed-opt')||{};take(old);
+/* on the web page everybody has a place of their own in this browser: the guest, and every Google account that signed in here */
+let own=Account.id;const spot=k=>own?k+'.'+own:k;
 /* the save. Whoever played before there was a lobby keeps the car they drove */
-let S;{const s=stored('speed-save');S=Store.mend(s);if(!s&&Number.isInteger(old.car)&&old.car>0&&old.car<8){S.cars.push(old.car);S.car=old.car;S.rig=old.rig===1?1:0}}
+let S;{const s=stored(spot('speed-save'));S=Store.mend(s);if(!s&&Number.isInteger(old.car)&&old.car>0&&old.car<8){S.cars.push(old.car);S.car=old.car;S.rig=old.rig===1?1:0}}
 // best times by circuit; those of roads that no longer exist stay in the list untouched
-let best=stored('speed-best-3d')||{};
-const save=()=>{try{localStorage.setItem('speed-opt',JSON.stringify(mine()));localStorage.setItem('speed-best-3d',JSON.stringify(best))}catch{}};
-/* every change of the save goes to this device at once, and a moment later into the player's own account if the page runs on claude.ai */
-const keep=()=>{S.at=Date.now();try{localStorage.setItem('speed-save',JSON.stringify(S))}catch{}save();cloud.push()};
+let best=stored(spot('speed-best-3d'))||{};
+const save=()=>{try{localStorage.setItem('speed-opt',JSON.stringify(mine()));localStorage.setItem(spot('speed-best-3d'),JSON.stringify(best))}catch{}};
+/* every change of the save goes to this browser at once, and a moment later into the player's account: the one of claude.ai, or the one of Google on the web page */
+const keep=()=>{S.at=Date.now();try{localStorage.setItem(spot('speed-save'),JSON.stringify(S))}catch{}save();cloud.push()};
 const quick=(a,b)=>{const o={...a};for(const k in b||{}){const p=o[k],q=b[k];if(q&&q.t>0)o[k]=p?{t:Math.min(p.t,q.t),l:Math.min(p.l,q.l)}:{...q}}return o}; // the better of two lists of times
-/* far = a save from the account that still has to be taken over. Until then nothing is written there */
-const cloud={doc:null,far:null,busy:false,due:0,sent:'',
+const home=()=>new Promise(r=>{const t=()=>G.mode==='menu'?r():setTimeout(t,300);t()}); // nobody gets another save in the middle of a race
+/* far = a save from the account that still has to be taken over. Until then nothing is written there. With Google: met = the state this browser and the cloud last had in common, mine = what this page has written itself */
+const cloud={doc:null,far:null,busy:false,due:0,sent:'',off:null,met:0,mine:new Set(),
  async open(){try{const use=window.claude?.use;if(!use)return;const[db,user]=await Promise.all([use('db'),use('user')]);const id=db&&user&&await user.id();if(!id)return;
    const doc=db.doc('data/users/'+id+'/save'),snap=await doc.get();if(snap.metadata.fromCache)return; // not sure what is stored there: leave it alone on this visit
    const far=snap.exists?snap.data():null,acc=(()=>{try{return localStorage.getItem('speed-acc')}catch{return null}})();
    if(far?.save?acc!==id||(far.save.at||0)>S.at:acc&&acc!==id)this.far=far?.save?far:{save:Store.fresh(),best:{},other:true}; // nobody goes on with the save of somebody else who used this browser
    try{localStorage.setItem('speed-acc',id)}catch{}this.doc=doc;this.sent=far?JSON.stringify(far):'';this.take();this.push();
    doc.onSnapshot(s=>{if(s.metadata.fromCache||!s.exists)return;const d=s.data();if((d?.save?.at||0)>S.at){this.far=d;this.take()}},()=>{})}catch{}}, // no account, no matter: the save on this device is enough
- take(){const d=this.far;if(!d||G.mode!=='menu')return;this.far=null;S=Store.mend(JSON.parse(JSON.stringify(d.save)));best=d.other?{}:quick(best,d.best);try{localStorage.setItem('speed-save',JSON.stringify(S));localStorage.setItem('speed-best-3d',JSON.stringify(best))}catch{}Lobby.renew(S);Pals.hello()},
+ take(){const d=this.far;if(!d||G.mode!=='menu')return;this.far=null;const both=own&&S.at!==this.met; // both sides have gone on: nothing of either gets lost
+  S=both?Store.merge(d.save,S):Store.mend(JSON.parse(JSON.stringify(d.save)));if(both)S.at=Date.now();best=d.other?{}:quick(best,d.best);this.met=d.save.at;this.lay();Lobby.renew(S);Pals.hello();if(both)this.push()},
+ lay(){try{localStorage.setItem(spot('speed-save'),JSON.stringify(S));localStorage.setItem(spot('speed-best-3d'),JSON.stringify(best))}catch{}this.mark()},
+ mark(){if(own)try{localStorage.setItem('speed-sync.'+own,this.met)}catch{}},
  push(){if(!this.doc||this.due||this.far)return;this.due=setTimeout(()=>{this.due=0;this.write()},1500)},
- async write(){if(this.far)return;if(this.busy)return this.push();const o={save:S,best},t=JSON.stringify(o);if(t===this.sent)return;this.busy=true;try{await this.doc.set(JSON.parse(t));this.sent=t}catch(e){if(e?.code==='unavailable')this.push();else this.doc=null}this.busy=false}};
+ async write(){if(this.far||!this.doc)return;if(this.busy)return this.push();const o={save:S,best},t=JSON.stringify(o),doc=this.doc;if(t===this.sent)return;this.busy=true;const at=S.at;this.mine.add(at);const slow=setTimeout(()=>Account.mood('unavailable'),9000); // without a network this takes until there is one
+  try{const other=await doc.set(JSON.parse(t),this.met);if(doc===this.doc&&own&&other){this.far=other;setTimeout(()=>this.take())}else if(doc===this.doc){this.sent=t;this.met=at;this.mark();Account.mood('')}}
+  catch(e){if(doc===this.doc){if(e?.code==='unavailable')this.push();else{this.doc=null;Account.mood(e?.code||'error');if(own)this.again(own,doc,e?.code)}}}
+  clearTimeout(slow);if(doc===this.doc||!this.doc)this.busy=false},
+ async flush(){clearTimeout(this.due);this.due=0;for(let i=0;i<40&&this.busy;i++)await new Promise(r=>setTimeout(r,100));await this.write()},
+ drop(){this.off?.();clearTimeout(this.due);this.off=this.doc=this.far=null;this.due=this.met=0;this.sent='';this.busy=false},
+ again(id,doc,why){setTimeout(()=>{if(Account.id===id&&!this.doc)this.enter(id,doc).then(r=>Account.mood(r.bad||''))},/denied|exhausted/.test(why)?300000:30000)},
+ /* somebody signed in with Google. Their save in the cloud, what this browser has of it, and what was done here without signing in come together */
+ async enter(id,doc){
+  let far=null,bad='';try{far=await doc.get();if(far)far={save:Store.mend(far.save),best:far.best||{}}}catch(e){bad=e?.code||'error'}
+  await home();if(Account.id!==id)return{back:true};
+  const back=own===id,raw=stored('speed-save.'+id),here=raw&&{save:back?S:Store.mend(raw),best:back?best:stored('speed-best-3d.'+id)||{}},guest=own?null:{save:S,best},mark=+stored('speed-sync.'+id)||0; // mark = when this browser and the cloud last agreed
+  const one=far&&here&&(far.save.at===mark||far.save.at===here.save.at?here:here.save.at===mark?far:null); // only one of the two has gone on since then
+  const now=far&&here?one||{save:Store.merge(far.save,here.save),best:{}}:far||here||guest||{save:Store.fresh(),best:{}},moved=now===guest;
+  this.drop();own=id;S=now.save;best=quick(quick({...here?.best},far?.best),now.best);if(now!==far&&now!==here)S.at=Date.now();
+  if(moved)try{localStorage.removeItem('speed-save');localStorage.removeItem('speed-best-3d')}catch{}
+  this.met=bad?mark:far?far.save.at:0;this.lay();
+  if(bad)this.again(id,doc,bad);else{this.doc=doc;this.sent=far?JSON.stringify(far):'';this.off=doc.watch(d=>{if(d.save.at!==this.met&&!this.mine.has(d.save.at)){this.far=d;this.take()}})}
+  Lobby.renew(S);this.push();return{bad,back,far:!!far,moved:moved&&Store.played(S),guest:guest&&!moved&&Store.played(guest.save)?guest:null}},
+ async leave(){await home();this.drop();own='';S=Store.mend(stored('speed-save'));best=stored('speed-best-3d')||{};Lobby.renew(S)}}; // signed out: the guest of this browser is back
 let R; // race state, plain JSON
 let ways=[]; // the line of every car from its container to the grid
 const keys={l:0,r:0,u:0,d:0,h:0,n:0}; // h = drift, n = nitro
@@ -284,12 +309,12 @@ function finish(){
 
 /* ---------- against a friend: both compute their own car and tell the other side where it is ---------- */
 const Duel=(()=>{
-let q=null,line=null,timer=0,n=0,far=null,at=0,phase=0,off=0,trip=1e9,pings=0,go=0,dead=0,row=null,born=0,skipped=0,sim=0;
-/* phase: 0 loading, 1 arriving, 2 on the grid, 3 racing, 4 finished, 5 left. off = clock of the other side minus mine, sim = the moment the cars on the screen belong to */
+let q=null,line=null,timer=0,n=0,far=null,at=0,phase=0,off=0,trip=1e9,pings=0,go=0,dead=0,row=null,born=0,skipped=0,sim=0,acc=0;
+/* phase: 0 loading, 1 arriving, 2 on the grid, 3 racing, 4 finished, 5 left. off = clock of the other side minus mine, sim = the moment the cars on the screen belong to, acc = how fast the other car gains speed */
 const now=()=>performance.now(),r=(v,k)=>{const f=10**k;return Math.round(v*f)/f},num=(v,a,b)=>Number.isFinite(v)?clamp(v,a,b):0;
 const close=()=>{clearInterval(timer);line?.close();line=null;q=null;far=null;row=null;dead=0};
 async function open(w){
- close();q=w;n=0;at=0;phase=0;off=0;trip=1e9;pings=0;go=0;born=now();skipped=0;
+ close();q=w;n=0;at=0;phase=0;off=0;acc=0;trip=1e9;pings=0;go=0;born=now();skipped=0;
  race={type:'duel',road:w.road,laps:w.laps,even:w.even,host:w.host,foe:w.foe,level:1,k:1,nitro:w.even||S.take&&S.nitro>0,gift:w.even};
  const mine=w;try{const l=await Net.line(w.id,w.foe.c);if(q!==mine){l.close();return}line=l;l.hear(hear);timer=setInterval(beat,60)}catch{dead=2}
  start(true)}
@@ -301,7 +326,8 @@ function tell(){
 function hear(m){
  if(!q||!m||typeof m!=='object'||!Number.isInteger(m.n)||!Number.isFinite(m.k)||far&&m.n<=far.n)return;
  const t=now();if(Number.isFinite(m.e)&&Number.isFinite(m.w)){const a=t-m.e-m.w;if(a>=0&&a<5000){pings++;trip+=.4;if(a<=trip){trip=a;off=m.k+a/2-t}}}
- const was=far;far=m;at=t;if(!q.host&&Number.isFinite(m.g)&&G.mode!=='race'&&G.mode!=='done')go=m.g-off;
+ const was=far,gap=was?(m.s-was.s)/1000:0;far=m;at=t;if(gap>.02)acc=gap<2?clamp((num(m.v,0,MAX*1.9)-num(was.v,0,MAX*1.9))/gap,-40,25):0;
+ if(!q.host&&Number.isFinite(m.g)&&G.mode!=='race'&&G.mode!=='done')go=m.g-off;
  if(m.f>0&&!was?.f){if(G.mode==='race')toast(q.foe.n+' 到終點了');row?.(num(m.f,1,9e4))}
  if(m.p===5)gone(1)}
 function beat(){
@@ -312,7 +338,7 @@ function beat(){
 /* the friend's car: shown where it must be by now, going by its last report */
 function move(o,dt){
  sim+=dt*1000;if(!far||far.d===undefined||!line){o.v=Math.max(0,o.v-18*dt);o.d+=o.v*dt;return}
- const age=clamp((sim-(num(far.s,0,1e12)-off))/1000,0,1.2),v=num(far.v,0,MAX*1.9),d=num(far.d,-60,(LAPS+3)*LEN)+v*age,k=Math.min(1,dt*9);
+ const age=clamp((sim-(num(far.s,0,1e12)-off))/1000,0,1.2),v0=num(far.v,0,MAX*1.9),on=acc<0?Math.min(age,v0/-acc):age,v=v0+acc*on,d=num(far.d,-60,(LAPS+3)*LEN)+(v0+v)/2*on,k=Math.min(1,dt*9);
  o.v=v;o.d+=v*dt;const e=d-o.d;o.d+=Math.abs(e)>15?e:e*Math.min(1,dt*6);o.x+=(num(far.x,-4,4)-o.x)*k;o.tx=o.x;o.dr+=(num(far.dr,-1,1)-o.dr)*k;o.on=far.on?1:0;o.braking=far.b?1:0;
  o.pit=[0,1,2,3].includes(far.pit)?far.pit:0;o.py+=(num(far.py,-2,2)-o.py)*k;o.wait=Math.max(0,num(far.wa,0,9)-age);o.go=num(far.go,-500,500);if(far.f>0&&!o.fin)o.fin=num(far.f,1,9e4)}
 /* money and books. win = true or false */
@@ -375,7 +401,7 @@ addEventListener('keyup',e=>{const k=MAP[e.code];if(k)keys[k]=0});
 addEventListener('touchstart',()=>{if(!touch){touch=true;mark()}},{passive:true});
 for(const[i,k]of[['kL','l'],['kR','r'],['kB','d'],['kH','h'],['kN','n']]){const b=$(i),set=v=>{keys[k]=v;b.classList.toggle('hit',!!v)};
  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(1)});for(const t of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,()=>set(0));b.addEventListener('contextmenu',e=>e.preventDefault())}
-const away=()=>{for(const k in keys)keys[k]=0;if(race.type!=='duel')pause(true)};addEventListener('blur',away);document.addEventListener('visibilitychange',()=>{if(document.hidden)away()});
+const away=()=>{for(const k in keys)keys[k]=0;if(race.type!=='duel')pause(true)};addEventListener('blur',away);document.addEventListener('visibilitychange',()=>{if(document.hidden){away();cloud.flush()}});
 addEventListener('resize',size);
 $('res').onclick=()=>pause(false);$('re1').onclick=()=>{race.nitro=S.take&&S.nitro>0;start()};$('re2').onclick=again;$('skip').onclick=skip;$('qu1').onclick=$('qu2').onclick=quit;$('pau').onclick=()=>pause(true);$('pit').onclick=()=>{book();$('pit').blur()};
 const sound=()=>{$('wav').style.display=G.sound?'':'none';$('snd').setAttribute('aria-pressed',G.sound)};
@@ -401,10 +427,12 @@ function boot(saved){
  if(saved?.opt)take(saved.opt);if(saved?.save&&(saved.save.at||0)>S.at)S=Store.mend(saved.save);
  const able=Cars.init($('stage'))&&View.init();if(!able){$('no3d').hidden=false;$('bStart').disabled=true}
  sound();size();
- Lobby.init(S,{G,TRACKS,DIFF,get best(){return best},fmt,keep,save,calls:()=>Pals.calls,hello:()=>Pals.hello(),friends:Pals.panel,online:Pals.start,start(o){race=o;start(true)},click:()=>tune([[520,0,.06]],.07),ding:()=>tune([[880,0,.12],[1320,.07,.22]]),fanfare:()=>tune([[523,0,.16],[659,.11,.16],[784,.22,.16],[1046,.33,.5]],.16)});
- Pals.init(()=>S,{roads:TRACKS,road:()=>G.track,keep,bottle:Lobby.bottle,note:t=>{if(G.mode==='menu'||G.mode==='done')Lobby.note(t)},busy:()=>G.mode!=='menu'&&G.mode!=='done',race:Duel.open,lost:Duel.lost,bell:()=>tune([[784,0,.2],[1046,.16,.2],[784,.5,.2],[1046,.66,.4]],.16),redraw(){if(G.mode==='menu'){Lobby.top();if(Lobby.at==='friends')Lobby.draw()}}});
+ Lobby.init(S,{G,TRACKS,DIFF,get best(){return best},fmt,keep,save,calls:()=>Pals.calls,hello:()=>Pals.hello(),pack:()=>Store.pack(S,best),friends:Pals.panel,online:Pals.start,start(o){race=o;start(true)},click:()=>tune([[520,0,.06]],.07),ding:()=>tune([[880,0,.12],[1320,.07,.22]]),fanfare:()=>tune([[523,0,.16],[659,.11,.16],[784,.22,.16],[1046,.33,.5]],.16)});
+ Pals.init(()=>S,{roads:TRACKS,road:()=>G.track,keep,bottle:Lobby.bottle,note:t=>{if(G.mode==='menu'||G.mode==='done')Lobby.note(t)},busy:()=>G.mode!=='menu'&&G.mode!=='done',race:Duel.open,lost:Duel.lost,idle:home,bring(q){S=Store.merge(S,q.save);best=quick(best,q.best);keep();Lobby.renew(S)},clear(){if(own)try{localStorage.removeItem('speed-save');localStorage.removeItem('speed-best-3d')}catch{}},bell:()=>tune([[784,0,.2],[1046,.16,.2],[784,.5,.2],[1046,.66,.4]],.16),redraw(){if(G.mode==='menu'){Lobby.top();if(Lobby.at==='friends')Lobby.draw()}}});
  if(saved?.R&&saved.race&&saved.v===SAVE&&able){race=saved.race;build(race.road,race.laps);grid();R=saved.R;plot();G.mode='load';show();fonts().then(()=>View.enter(R,{track:race.road,look:R.look,rig:S.rig,small:touch},bar)).then(()=>{plan();G.was='race';G.mode='race';pause(true)})}else menu();
- cloud.open();
+ Account.open({note:t=>{if(G.mode==='menu'||G.mode==='done')Lobby.note(t)},changed(){if(G.mode==='menu'){Lobby.top();if(Lobby.at==='me'||Lobby.at==='friends')Lobby.draw()}},
+  enter:(id,doc)=>cloud.enter(id,doc),leave(){Pals.stop();return cloud.leave()},flush:()=>Promise.all([Pals.stop(),cloud.flush()]),welcome:Pals.welcome,outside:Pals.outside});
+ Pals.arrive();cloud.open();
  const picture=(dt,raw=dt)=>{const held=G.mode==='pause';View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
  window.game={G,step,picture,get R(){return R},get S(){return S},get race(){return race},set race(v){race=v},start,skip,menu,keys,book,LEN:()=>LEN,rank,keep,Duel,prep(o){race={...plain(),...o};build(race.road,race.laps);grid();G.mode='film'}}; // prep: a race without pictures, for tests
  let t0=performance.now();
