@@ -393,7 +393,7 @@ function init(el){
  key=new THREE.DirectionalLight('#fff4e2',2.2);key.position.set(-3,6,4);fill=new THREE.DirectionalLight('#dfeaff',.9);fill.position.set(4,3,-5);back=new THREE.DirectionalLight('#ffffff',0);back.position.set(-8,2,1);scene.add(key,fill,back);
  key.castShadow=true;key.shadow.autoUpdate=false;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.002;key.shadow.camera.near=1;key.shadow.camera.far=40;
  stage=new THREE.Group();const f=new THREE.Mesh(new THREE.CircleGeometry(14,64),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(512,512,g=>{const l=g.createRadialGradient(256,256,20,256,256,256);l.addColorStop(0,'rgba(74,79,86,.90)');l.addColorStop(.35,'rgba(44,48,53,.93)');l.addColorStop(1,'rgba(22,24,27,0)');g.fillStyle=l;g.fillRect(0,0,512,512)})}));
- f.rotation.x=-Math.PI/2;f.renderOrder=1;stage.add(f);stage.visible=false;scene.add(stage);return true;
+ f.rotation.x=-Math.PI/2;f.renderOrder=.5;stage.add(f);stage.visible=false;scene.add(stage);return true;
 }
 const hue=w=>{const{id:i,kit}=read(w),p=LIST[i].pal,k=Parts.COATS[kit.c];if(k)return kit.c===6?k.b:k.a;return p.c&&i!==7?p.c:i===2||i===1||i===7?p.b:p.a}; // the colour people remember a car by
 const clear=()=>{if(cur)scene.remove(cur);if(mirror)scene.remove(mirror);cur=mirror=null};
@@ -402,7 +402,7 @@ function show(id,a,w,h,dpr,ox=0,view={}){
  if(cur!==model(id)||!mirror){clear();cur=model(id);scene.add(cur);mirror=cur.clone();mirror.scale.y=-1;scene.add(mirror);mirror.children.at(-1).visible=false;cur.traverse(o=>{if(o.isMesh)o.castShadow=o!==cur.userData.shadow});mirror.traverse(o=>{o.castShadow=false})}
  const big=String(id).startsWith('rig');stage.scale.setScalar(big?3:1);{const[fx,,fz]=view.f||[0,0,0],x=-(fx*Math.cos(a)+fz*Math.sin(a)),z=fx*Math.sin(a)-fz*Math.cos(a);cur.position.set(x,0,z);mirror.position.set(x,-.002,z)}cur.rotation.set(0,a,0);mirror.rotation.set(0,a,0);cur.userData.ramp?.(0);cur.userData.shadow.renderOrder=2;cur.userData.tail.emissiveIntensity=1.6;
  const asp=w/h,half=view.hall?17:13;cam.aspect=asp;cam.fov=half*2;const d=(view.fit||5.6)/2/Math.tan(half*Math.PI/180)/Math.min(asp*(view.use||1),1.7);{const y=view.f?Math.max(0,view.f[1]-.42):0;cam.position.set(0,y+d*Math.sin(view.pitch||.17),d*Math.cos(view.pitch||.17))}cam.near=1;cam.far=200;cam.up.set(0,1,0);cam.lookAt(0,view.f?view.f[1]:view.y||.42,0);cam.updateProjectionMatrix();cam.projectionMatrix.elements[8]-=ox;cam.projectionMatrix.elements[9]-=view.oy||0;
- const L=typeof Hall==='undefined'?null:view.hall?Hall.show(view.hall,R,scene,cam,view.quick):Hall.hide();stage.visible=!L?.full;scene.environment=L?L.env:env('studio');
+ const L=typeof Hall==='undefined'?null:view.hall?Hall.show(view.hall,R,scene,cam,view.quick):Hall.hide();const grey=1-(L?L.al:0);stage.visible=grey>0;stage.children[0].material.opacity=grey;scene.environment=L?L.env:env('studio');
  for(const[l,c,i,p]of L?[[key,...L.key,L.sun],[fill,...L.fill,[-.6,.35,.7]],[back,...L.back,[-.8,.4,-.5]]]:[[key,'#fff4e2',1.5,[-3,6,4]],[fill,'#dfeaff',.9,[4,3,-5]],[back,'#ffffff',0,[-8,2,1]]]){l.color.set(c);l.intensity=i;l.position.set(...p).setLength(20)}
  if(L){const s=big?9:3.6,c=key.shadow.camera;if(c.top!==s){c.left=c.bottom=-s;c.right=c.top=s;c.updateProjectionMatrix()}key.shadow.needsUpdate=(frame=!frame)||big}
  R.setPixelRatio(dpr);if(R.domElement.width!==Math.floor(w*dpr)||R.domElement.height!==Math.floor(h*dpr))R.setSize(w,h,false);R.render(scene,cam);

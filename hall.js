@@ -98,7 +98,7 @@ function show(id,r,scene,cam,quick){
  if(k===1)for(const q of all.values())if(q!==now&&q!==from&&q.t){q.t.onUpdate?.();q.t.dispose();q.env?.dispose();if(q.cloth){wall.remove(q.cloth);q.cloth.geometry.dispose();q.cloth.material.dispose()}all.delete(q.id)}
  wall.position.copy(cam.position);wall.scale.set(uni.m.value,uni.m.value,1);wall.visible=floor.visible=shade.visible=true;
  const l=e<.5?f:now,T=quick?0:t/1000;uni.t.value=T;uni.px.value=uni.m.value*R.domElement.height/2/Math.tan(cam.fov*Math.PI/360);for(const q of all.values())if(q.cloth)q.cloth.visible=false;l.cloth??=cloth(l);l.cloth.visible=true;l.cloth.material.uniforms.al.value=al*Math.abs(e*2-1);glow(l,T,Math.min(dt,100),quick);
- return{...l,env:(l.env||now.env).texture,full:al===1}}
+ return{...l,env:(l.env||now.env).texture,al}}
 const hide=()=>{if(wall)wall.visible=floor.visible=shade.visible=false};
 return{show,hide};
 })();
