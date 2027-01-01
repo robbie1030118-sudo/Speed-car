@@ -19,6 +19,8 @@ const KIND={
  bar:(k,r0,r1)=>{const a=k.w0??.02,b=k.w1??.014;return[[r0,-a,r1,-b,r1,b,r0,a]]},
  // open frames: two long spokes to the rim, inside them a stem that forks at both ends
  cage:(k,r0,r1)=>{const P=[],w=k.w0??.008,bar=(a,b,c,d,h)=>{const l=hypot(c-a,d-b),x=(d-b)/l*h,y=(c-a)/l*h;P.push([a+x,b-y,c+x,d-y,c-x,d+y,a-x,b+y])};bar(.69*r1,0,.4*r1,0,w*.9);for(const q of[-1,1]){bar(r0,q*.016,.952*r1,q*.306*r1,w);bar(.94*r1,q*.295*r1,.69*r1,0,w*.8);bar(.43*r1,0,.31*r1,q*.105*r1,w*.8)}return P},
+ // dark spokes, beside each one a bright frame that leans against the rim (o.line, drawn in k.face)
+ fang:(k,r0,r1)=>{const a=k.w0??.014,b=k.w1??.011,w=k.w??.0048,P=(r,t)=>[r*r1*cos(t*rad),r*r1*sin(t*rad)],h=P(.2,9),o=[[...P(.2,-2),...P(.6,-3),...P(1,-3.4),...P(1,3.4),...P(.6,7),...P(.2,20)]],L=[P(.985,1),P(.705,34),P(.79,38.5),P(1,27)];o.line=[];for(let i=0;i<3;i++){const[p,q]=[L[i],L[i+1]],l=hypot(q[0]-p[0],q[1]-p[1]),x=(q[0]-p[0])/l*w,y=(q[1]-p[1])/l*w;o.line.push([p[0]-x+y,p[1]-y-x,q[0]+x+y,q[1]+y-x,q[0]+x-y,q[1]+y+x,p[0]-x-y,p[1]-y+x])}return o},
  // wide arms with sharp shoulders
  arm:(k,r0,r1)=>{const a=k.w0??.03,b=k.w1??.05,m=lerp(r0,r1,.62);return[[r0,-a,m,-a*.9,r1,-b,r1,b,m,a*.9,r0,a]]}};
 function wheel(B,x,q,zo,w,k){
@@ -28,9 +30,11 @@ function wheel(B,x,q,zo,w,k){
  if(k.band){const c=mid(r,R,k.bandAt??.3);const d=(k.bandW??.008)/2;put(turned([[c+d,h+.005],[c+d,h+.0092],[c-d,h+.0092],[c-d,h+.005]],seg),B.flat(k.band,.5))}
  const sp=k.m||M.rim,lip=k.lip||sp,z1=h-.014,z0=h-(k.dish??.055),r0=k.r0??.034,r1=r*.955,dish=a=>lerp(z0,z1,clamp(a/r1,0,1)**(k.bend??1.7));
  put(turned(full?[[r+.006,h-.012],[r+.009,h-.002],[r+.004,h+.002],[r-.006,h-.001],[r-.013,h-.012],[r-.02,h-.05],[r-.03,-h+.05],[r-.012,-h+.02],[r+.004,-h+.012]]:[[r+.006,h-.004],[r-.02,h-.04],[r-.02,-h+.02]],seg),B.both(lip));
+ if(k.edge)put(turned([[r+.0085,h],[r+.005,h+.0045],[r-.003,h+.0035],[r-.009,h-.004],[r-.011,h-.012]],seg),k.edge);
  const shop=Parts.rim[B.kit.r];if(shop)shop(g,r*.97,w,full,p);else{ // wheels from the garage take the place of the spokes
  const c0=k.t??.03,th=a=>lerp(1.35,.8,clamp(a/r1,0,1));
- const outs=(KIND[k.kind||'twin'])(k,r0,r1),geos=[];for(const u of outs){const e=Shape.round(u,k.round??.006,full?3:1),f=(a,b,c)=>{const d=hypot(a,b);return[a,b,dish(d)+(c<0?c*th(d):c)]};geos.push([Shape.plate(e,-c0,0,{map:f,bevel:full?.0035:0,seg:1,L:full?.05:0}),sp]);if(k.face&&full)geos.push([Shape.plate(Shape.round(Shape.grow(u,-.0045),.004,3),-.001,.0012,{map:f,bevel:0,L:.05}),k.face])}
+ const outs=(KIND[k.kind||'twin'])(k,r0,r1),geos=[];for(const u of outs){const e=Shape.round(u,k.round??.006,full?3:1),f=(a,b,c)=>{const d=hypot(a,b);return[a,b,dish(d)+(c<0?c*th(d):c)]};geos.push([Shape.plate(e,-c0,0,{map:f,bevel:full?.0035:0,seg:1,L:full?.05:0}),sp]);if(k.face&&full&&!outs.line)geos.push([Shape.plate(Shape.round(Shape.grow(u,-.0045),.004,3),-.001,.0012,{map:f,bevel:0,L:.05}),k.face])}
+ for(const u of outs.line||[])geos.push([Shape.plate(Shape.round(u,0,1),-.016,.004,{map:(a,b,c)=>[a,b,dish(hypot(a,b))+c],bevel:full?.0015:0,L:full?.06:0}),k.face||M.silver]);
  for(let i=0;i<k.n;i++)for(const[e,m]of geos){const b=mesh(e,m);b.rotation.z=i/k.n*2*PI+(k.phase||0);g.add(b)}
  if(k.ring){const a=k.ring.r0*r,b=k.ring.r1*r,N=full?64:20,c=(t,n=N)=>Array.from({length:n},(_,i)=>[t*cos(i/n*2*PI),t*sin(i/n*2*PI)]),hs=[c(a).reverse()];if(k.ring.n&&full)for(let i=0;i<k.ring.n;i++){const e=i/k.ring.n*2*PI,d=PI/k.ring.n*.62,f=mid(a,b,.2),l=mid(a,b,.8),s=k.ring.skew||0;hs.push(Shape.round([f*cos(e-d),f*sin(e-d),f*cos(e+d),f*sin(e+d),l*cos(e+d+s),l*sin(e+d+s),l*cos(e-d+s),l*sin(e-d+s)],.004,2))}put(Shape.plate(c(b),-.016,0,{holes:hs,map:(x,y,z)=>[x,y,dish(hypot(x,y))+z+.003],bevel:full?.0025:0}),k.ring.m||M.carbon)}
  const hub=[[0,z0+.012],[.024,z0+.012],[.03,z0+.006],[r0+.018,z0+.002],[r0+.024,z0-.006],[r0+.024,z0-.05]];put(turned((full?hub:[hub[0],hub[3],hub[5]]).reverse(),full?36:10),k.hub||sp); // from the outside to the middle, so that it looks outwards
@@ -47,7 +51,8 @@ function wheel(B,x,q,zo,w,k){
 function make(s,p,kit,H){
  const{M}=H,full=H.Q===1,G=new THREE.Group(),[xf,xr]=s.ends,[xa,xb]=s.axles,nets=[],own=new Map();
  const B={s,p,kit,M,full,G,
-  paint:(c,o={})=>{const m=new THREE.MeshPhysicalMaterial({color:c,roughness:p.rough??.3,metalness:p.metal??.35,clearcoat:p.coat??1,clearcoatRoughness:.05,envMapIntensity:p.env??.95,...o});m.userData.paint=true;return m},
+  /* ink: a paint purer and brighter than the screen's own colours can name: {'#name':[r,g,b (linear), share of it on the track]} */
+  paint:(c,o={})=>{const m=new THREE.MeshPhysicalMaterial({color:c,roughness:p.rough??.3,metalness:p.metal??.35,clearcoat:p.coat??1,clearcoatRoughness:.05,envMapIntensity:p.env??.95,...o}),n=p.ink?.[c];if(n)m.color.setRGB(n[0],n[1],n[2]).multiplyScalar(full?1:n[3]??1);m.userData.paint=true;return m},
   flat:(c,r=.5,m=0)=>{const k=c+r+m;if(!own.has(k))own.set(k,new THREE.MeshPhysicalMaterial({color:c,roughness:r,metalness:m}));return own.get(k)},
   both:m=>{if(m.side===2)return m;if(!own.has(m))own.set(m,Object.assign(m.clone(),{side:2}));return own.get(m)}};
  const red=new THREE.MeshStandardMaterial({color:'#2a0004',emissive:'#ff0c12',emissiveIntensity:1.6,roughness:.3,toneMapped:false});
@@ -70,8 +75,8 @@ function make(s,p,kit,H){
   // the step between the shell and the face
   const q=[],c=[0,lerp(pts[0][1],pts.at(-1)[1],.5)];for(let i=0;i<pts.length-2;i++){const e=pts[i],f=pts[i+1],a=[bx(e[0]),e[1],e[0]],b=[bx(f[0]),f[1],f[0]],d=S.point('f',...f),h=S.point('f',...e);if(hypot(...sub(a,h))+hypot(...sub(b,d))<.002)continue;const n=cross(sub(b,a),sub(h,a)),out=dir*(h[0]-a[0])>0?1:-1,v=[0,a[1]-c[1],a[2]-c[0]];if(dot(n,v)*out>0)q.push(...a,...b,...d,...a,...d,...h);else q.push(...a,...d,...b,...a,...h,...d)}if(q.length)B.pair(Shape.soft(Shape.geo(q)),o.step||B.a);
   S.T=H.face(A,(z,y,c=0)=>S.point('f',z,y,c),{dir,red,full,x:ue,w:wz,L:.045,Lr:dir<0?.08:0});return S};
- /* wheel arches: an opening in the side, with a lip */
- B.arches=(o={})=>{for(const[x,r]of[[xa,o.ra??s.wheel+.045],[xb,o.rb??s.wheel+.045]]){const c=[];const k=full?56:22;for(let i=0;i<k;i++){const a=i/k*2*PI;c.push(x+r*cos(a),s.wheel+(o.up||0)+r*sin(a))}B.body.cut('v',c,null,{r:0,dir:[0,0,-1],d:.07,cap:0,wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||B.a,L:.05,skip:p=>p[0]<xb&&p[1]<(B.heelY??-1)-.02})}};
+ /* wheel arches: an opening in the side, with a lip. pa, pb = an outline of its own for the front, the rear one (side view) */
+ B.arches=(o={})=>{for(const[x,r,P]of[[xa,o.ra??s.wheel+.045,o.pa],[xb,o.rb??s.wheel+.045,o.pb]]){const c=P?Shape.round(P,o.r??.07,full?5:2).flat():[],k=full?56:22;if(!P)for(let i=0;i<k;i++){const a=i/k*2*PI;c.push(x+r*cos(a),s.wheel+(o.up||0)+r*sin(a))}B.body.cut('v',c,null,{r:0,dir:[0,0,-1],d:.07,cap:0,wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||B.a,L:.05,skip:p=>p[0]<xb&&p[1]<(B.heelY??-1)-.02})}};
  /* the lower corners of the tail are left open, also round to the side: the rear tyres can be seen. y = where the opening ends at the side */
  B.heel=(S,out,o={})=>{const R=s.wheel,y=o.y??out.at(-3)-.01,k={wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||M.gloss};S.cut('f',out,null,{r:.02,d:o.d??.07,dir:[1,0,0],cap:0,...k});B.heelY=y;B.body.cut('v',[xr-.4,-.1,xr-.4,y,xr+.04,y,xb-R*1.02,y-(o.fall??.03),xb-R*.5,-.1],null,{r:0,...k,skip:p=>p[1]<y-.05||p[0]>xb-R*1.1})};
  /* paint with a picture on a net. draw(g,L) works in metres: x along the net, y = way from the middle, + on the driver's right. L.at(view,a,b) = [x,y] of a place, L.on(q,x,y,f,turn) = upright writing on side q */
