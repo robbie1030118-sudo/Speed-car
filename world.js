@@ -117,7 +117,7 @@ const canopy={ // seen from far away: crowns and the gaps between them
 };
 const gravelT=()=>tex(256,256,g=>{g.fillStyle='#b9a885';g.fillRect(0,0,256,256);for(let i=0;i<5200;i++){const v=Math.random();g.fillStyle=v<.33?'#8f8163':v<.66?'#d6c8a6':'#a89878';g.beginPath();g.ellipse(Math.random()*256,Math.random()*256,1+Math.random()*2.4,1+Math.random()*1.8,Math.random()*3,0,7);g.fill()}});
 const fenceT=()=>tex(128,128,g=>{g.clearRect(0,0,128,128);g.strokeStyle='rgba(196,204,210,.8)';g.lineWidth=2;for(let i=-128;i<256;i+=16){g.beginPath();g.moveTo(i,0);g.lineTo(i+128,128);g.moveTo(i+128,0);g.lineTo(i,128);g.stroke()}g.fillStyle='rgba(150,160,168,1)';g.fillRect(0,0,128,3);g.fillRect(0,62,128,3)});
-const ADS=[['極速狂飆','#c4121c','#fff'],['全力衝線','#10202a','#ffd21f'],['甩尾集氣','#f2f2ef','#c4121c'],['氮氣加速','#0c6fae','#fff'],['SPEED','#ffd21f','#10202a'],['安全駕駛','#1d7a4c','#fff'],['衝衝衝','#e8691c','#fff'],['國際賽道','#f2f2ef','#10202a']];
+const ADS=[['極速狂飆','#c4121c','#fff'],['全力衝線','#10202a','#ffd21f'],['極限甩尾','#f2f2ef','#c4121c'],['氮氣加速','#0c6fae','#fff'],['SPEED','#ffd21f','#10202a'],['安全駕駛','#1d7a4c','#fff'],['衝衝衝','#e8691c','#fff'],['國際賽道','#f2f2ef','#10202a']];
 const adsT=()=>tex(1024,1024,g=>{for(let i=0;i<16;i++){const[t,b,f]=ADS[i%8],x=(i%2)*512,y=(i>>1)*128,v=i>7;g.fillStyle=v?f:b;g.fillRect(x,y,512,128);g.fillStyle=v?b:f;g.save();g.beginPath();g.rect(x,y,512,128);g.clip();
   if(i%3===0){g.globalAlpha=.16;for(let k=0;k<9;k++){g.beginPath();g.moveTo(x+k*70-60,y+128);g.lineTo(x+k*70-20,y);g.lineTo(x+k*70+6,y);g.lineTo(x+k*70-34,y+128);g.fill()}g.globalAlpha=1}
   g.textAlign='center';g.textBaseline='middle';g.font='italic 900 '+(t.length>4?92:96)+'px '+FONT;g.fillText(t,x+250,y+68);g.restore();g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=3;g.strokeRect(x+1,y+1,510,126)}},{rep:0});
@@ -509,7 +509,7 @@ function gridPaint(slots,mine){
  const f=new Bag(),wh=C('#eef0ee'),bl=C('#15181b'),ye=C('#ffcf1a'),q=(d0,d1,x0,x1,c,h=.012)=>f.quad(at(d0,x0,h),at(d0,x1,h),at(d1,x1,h),at(d1,x0,h),c);
  for(let i=0;i<20;i++)for(let j=0;j<2;j++)q(j*.7-.7,j*.7,-HW+i*.7,-HW+(i+1)*.7,(i+j)%2?wh:bl);
  slots.forEach((s,i)=>{const c=i===mine?ye:wh,a=s.d+2.9,w=1.35;q(a,a+.2,s.x-w,s.x+w,c);for(const e of[-1,1])q(a-1.5,a,s.x+e*w-.09,s.x+e*w+.09,c);if(i===mine){q(a-5.9,a-1.5,s.x-w-.09,s.x-w+.09,c);q(a-5.9,a-1.5,s.x+w-.09,s.x+w+.09,c);q(a-6.1,a-5.9,s.x-w,s.x+w,c)}});
- const m=f.mesh(mat.paint);m.receiveShadow=true;return m}
+ f.g=new Map([[0,[...f.g.values()].flat()]]);const m=f.mesh(mat.paint);m.receiveShadow=true;return m} // one piece, also where the grid crosses a square of the map, so that all of it can be taken away again
 
 /* ---------- sky: painted once by the graphics card, then used as backdrop and as reflections ---------- */
 const DOME=`float el=-.06+1.63*pow(vUv.y,1.5),az=vUv.x*6.2831853;vec3 D=vec3(cos(el)*cos(az),sin(el),cos(el)*sin(az));`;
@@ -544,8 +544,12 @@ function sky(R){
 const PF=(a,h,b)=>at(-a,-b,h); // its frame: b = metres to the left of the centre line, a runs against the driving direction
 const yard=s=>{const r=lane(s)+4.5;return s<-180?r:s<-172?lerp(r,PIT.deep,ss(-180,-172,s)):s<108?PIT.deep:s<116?lerp(PIT.deep,r,ss(108,116,s)):r}; // outer edge of the asphalt
 const tint=i=>Cars.hue(i),tag=i=>Cars.LIST[i].name;
-const teamT=()=>tex(1024,1024,g=>{for(let i=0;i<8;i++){const y=i*128,c=new THREE.Color(tint(i)),l=c.r*.3+c.g*.6+c.b*.1;g.fillStyle=tint(i);g.fillRect(0,y,1024,128);g.fillStyle='rgba(0,0,0,.14)';for(let k=0;k<3;k++){g.beginPath();g.moveTo(40+k*46,y+128);g.lineTo(78+k*46,y);g.lineTo(100+k*46,y);g.lineTo(62+k*46,y+128);g.fill()}
-  g.fillStyle=l>.36?'#14181c':'#fff';g.textBaseline='middle';g.textAlign='center';g.font='italic 900 92px "Barlow Condensed",'+FONT;g.fillText(tag(i),540,y+68);g.font='italic 800 104px "Barlow Condensed",'+FONT;g.fillText(i+1,944,y+70)}},{rep:0});
+const teamRow=(g,i,name,col)=>{const y=i*128,c=new THREE.Color(col),l=c.r*.3+c.g*.6+c.b*.1;g.fillStyle=col;g.fillRect(0,y,1024,128);g.fillStyle='rgba(0,0,0,.14)';for(let k=0;k<3;k++){g.beginPath();g.moveTo(40+k*46,y+128);g.lineTo(78+k*46,y);g.lineTo(100+k*46,y);g.lineTo(62+k*46,y+128);g.fill()}
+  g.fillStyle=l>.36?'#14181c':'#fff';g.textBaseline='middle';g.textAlign='center';g.font='italic 900 92px "Barlow Condensed",'+FONT;g.fillText(name,540,y+68,660);g.font='italic 800 104px "Barlow Condensed",'+FONT;g.fillText(i+1,944,y+70)};
+let named=[];
+const teamT=()=>tex(1024,1024,g=>{named=[];for(let i=0;i<8;i++)teamRow(g,i,tag(i),tint(i))},{rep:0});
+/* who stands in which garage in this race: list[i] = [name, colour], nothing = as built */
+function teams(list){const t=mat.team.map,g=t.image.getContext('2d');let n=0;for(let i=0;i<8;i++){const[a,c]=list[i]||[tag(i),tint(i)],k=a+c;if(k===(named[i]||tag(i)+tint(i)))continue;named[i]=k;teamRow(g,i,a,c);n=1}if(n)t.needsUpdate=true}
 const team=(b,i,F,a0,a1,h0,h1,x)=>b.quad(F(a1,h0,x),F(a0,h0,x),F(a0,h1,x),F(a1,h1,x),[1,1,1],[.02,1-(i+1)/8+.004,.98,1-i/8-.004]); // name board facing the track
 function pits(){
  const F=PF,f=bag('flat'),g=bag('glass'),l=bag('lit'),m=bag('metal'),w=bag('crowd'),A=bag('ads'),pt=bag('paint'),tm=bag('team'),wh=C('#e8ebec'),gr=C('#b4babf'),dk=C('#20262b'),red=C('#c4121c'),ye=C('#ffcf1a'),line=C('#eef0ee'),S0=PIT.yard[0],S1=PIT.out1+8,I=s=>Math.round(s/P.ds);
@@ -710,7 +714,7 @@ const VENUE={
    return wood([['stone',3,8,13],['pine',2.4,9,14],['oak',2,5,8.5]],{per:.62,gap:5,deep:170,pow:1.7,thick:1.1}).concat(wood([['bush',1,1.2,2.8]],{per:.3,gap:3.5,deep:60,pow:1.5}))}},
  rbr:{stands:[MAINS,[286,384,-1,14,'#1f4f96'],[1226,1326,-1,13,'#e8b21e'],[2050,2210,-1,12],[2484,2600,1,11],[3790,3880,-1,12,'#c4121c']],
   scene(){
-   bridge(1000,7.2,'甩尾集氣');masts([[-170,1,52],[170,1,52]]);lamps(-160,160,1,14.2,40);wheelRide(-118,-470,26,.9);
+   bridge(1000,7.2,'極限甩尾');masts([[-170,1,52],[170,1,52]]);lamps(-160,160,1,14.2,40);wheelRide(-118,-470,26,.9);
    for(const[x,z,n,r]of[[-240,-170,8,70],[380,-760,9,80],[520,-20,6,55],[1040,-420,7,70],[1010,140,6,60],[-210,420,6,60]])hamlet(x,z,n,r,ALPS);chapel(-300,-250,.6);chapel(440,-830,2.2,'#8a3b32');
    crowd(2880,2950,1,50);
    const mix=[['spruce',5,11,20],['pine',1.6,12,18],['oak',1.7,7,12],['birch',1,8,12]];edge(mix,{x:70,vary:60,least:.55});
@@ -725,14 +729,14 @@ const VENUE={
  bay:{stands:[MAINS.with(4,'#1f8fb0'),[640,770,1,12,'#1f8fb0'],[2176,2256,1,11,'#e8691c'],[5060,5200,1,11]],scene(){return harbour()}},
  lm:{stands:[MAINS,[430,530,-1,13,'#1f4f96'],[622,690,1,11],[1680,1760,-1,9],[3800,3880,-1,8],[5780,5850,1,8],[7480,7580,-1,12,'#1f4f96'],[9900,9990,-1,10],[12990,13060,1,10],[13066,13128,-1,11]],
   scene(){
-   arch(818,'極速狂飆');bridge(1150,7.2,'全力衝線');bridge(8600,7.2,'氮氣加速');bridge(12330,7.2,'甩尾集氣');masts([[-170,1,52],[170,1,52]]);lamps(-160,160,1,14.2,40);wheelRide(-110,-560,26,.9);
+   arch(818,'極速狂飆');bridge(1150,7.2,'全力衝線');bridge(8600,7.2,'氮氣加速');bridge(12330,7.2,'極限甩尾');masts([[-170,1,52],[170,1,52]]);lamps(-160,160,1,14.2,40);wheelRide(-110,-560,26,.9);
    for(const[d,x,n,r]of[[2500,-170,6,60],[4700,190,7,70],[6700,-180,6,60],[7800,-210,8,70],[8900,180,6,60],[10600,-170,6,60],[12700,190,6,60],[200,-230,7,60]]){const[X,,Z]=at(d,x);hamlet(X,Z,n,r,WEST)}
    turbines([[-900,1200,.5],[-1150,1650,.6],[-820,2050,.4],[3350,1700,.5],[3600,2300,.7]]);balloons([[-330,-1050,140,'#d8323a','#f4f1ea'],[620,-1750,190,'#2f9e5f','#f4f1ea']]);crowd(1230,1330,1,60);crowd(11760,11860,1,50);
    const mix=[['oak',5,8,14],['pine',4,11,17],['birch',1.6,8,13]];edge(mix,{x:36,vary:22,least:.5});
    return wood(mix,{per:1,gap:5,deep:62,pow:1.1}).concat(avenue('oak',1900,3760,15,7,9,14),avenue('pine',4130,5740,13,7,11,16),avenue('oak',6100,7340,15,7,9,14),avenue('birch',7700,9380,18,8,9,13))}},
  nos:{stands:[[-130,120,1,16,'#c4121c'],[1766,1830,-1,8],[2190,2280,1,9],[3000,3080,-1,6],[14020,14110,1,7],[16030,16120,1,6],[18950,19020,1,8]],
   scene(){
-   bridge(480,7.2,'全力衝線');bridge(7900,7.2,'氮氣加速');bridge(16900,7.2,'甩尾集氣');lamps(-120,120,1,14.2,40);
+   bridge(480,7.2,'全力衝線');bridge(7900,7.2,'氮氣加速');bridge(16900,7.2,'極限甩尾');lamps(-120,120,1,14.2,40);
    for(const[d,x,n,r]of[[300,-190,7,60],[5500,-170,10,80],[10400,160,8,70],[15250,-160,8,70],[18700,-160,7,60],[9650,120,5,50]]){const[X,,Z]=at(d,x);hamlet(X,Z,n,r,WEST)}{const[X,,Z]=at(5560,-215);chapel(X,Z,.8,'#4a5560')}
    for(const[a,b,s]of[[4440,4490,-1],[7290,7350,-1],[8190,8260,1],[10130,10190,-1],[13600,13700,-1],[15600,15650,-1],[17310,17370,-1]])crowd(a,b,s,44);
    const mix=[['spruce',5,11,20],['oak',4,9,15],['birch',1.4,9,14],['pine',1.2,12,18]];edge(mix,{x:22,vary:16,least:.34,rows:2});
@@ -752,7 +756,7 @@ async function build(ti,R,o={}){
  for(const[n,b]of Object.entries(bags))b.mesh(mat[n==='roof'?'flat':n==='far'?'lit':n],{cast:cast[n],receive:!['lit','pool'].includes(n),far:FAR[n],order:n==='pool'?2:0});panels();
  // moving barrier between the track and the pit lane, set up once everybody is on the grid
  const g=Box(1.9,.85,.5),gate=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({}),Math.floor((PIT.wall0-PIT.in1)/2)),M=new THREE.Object3D();for(let i=0;i<gate.count;i++){const d=PIT.in1+1+i*2,t=dir(d);M.position.set(...at(d,-PIT.wall-.2,.42));M.rotation.y=Math.atan2(-t.z,t.x);M.updateMatrix();gate.setMatrixAt(i,M.matrix);gate.setColorAt(i,new THREE.Color(i%2?'#d4222b':'#eef0ef'))}gate.castShadow=true;gate.visible=false;gate.computeBoundingSphere();G.add(gate);
- const K=ticks,rd=ride;K.forEach(f=>f(0));cur={ti,T,P,group:G,sky:sk,gate,lights,gridPaint,tell,signal,cull,tick:t=>{rd?.(t);for(const f of K)f(t)},height};await step(.9);return cur}
+ const K=ticks,rd=ride;K.forEach(f=>f(0));cur={ti,T,P,group:G,sky:sk,gate,lights,gridPaint,tell,teams,signal,cull,tick:t=>{rd?.(t);for(const f of K)f(t)},height};await step(.9);return cur}
 function dispose(){if(!cur)return;cur.group.parent?.remove(cur.group);const keep=new Set(Object.values(plants).flatMap(p=>[p.g,p.m]));if(album)keep.add(album.g).add(album.m);
  cur.group.traverse(o=>{if(!o.geometry)return;if(!keep.has(o.geometry))o.geometry.dispose();for(const m of[].concat(o.material))if(!keep.has(m)){for(const k in m)if(m[k]?.isTexture)m[k].dispose();m.dispose()}if(o.isInstancedMesh)o.dispose()});for(const r of keepRT)r.dispose();cur.sky.rt.dispose();cur.sky.envRT.dispose();cur.sky.dome.geometry.dispose();cur.sky.dome.material.dispose();cur=null}
 const WORDS=ADS.map(a=>a[0]).join('')+'極速狂飆進站區維修即時名次圈';

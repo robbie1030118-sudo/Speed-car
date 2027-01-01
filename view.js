@@ -6,8 +6,8 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,v)=>{const t=
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let gl,S,cam,W,sun,sunDir; // renderer, scene, camera, venue, light
-let cars=[],me=null,trucks=[],ways=[],cans=null,paint=null;
-let smoke,glow,marks,flame=null,rush=null,beamM=null,crew=null;
+let cars=[],me=null,trucks=[],ways=[],paint=null;
+let smoke,glow,marks,rush=null,beamM=null,crew=null;
 let clock=0,shake=0,camX=0,turn=0,width=1,height=1,base=1,pv=0;
 
 /* ---------- picture quality: lowered step by step when frames take too long ---------- */
@@ -80,41 +80,39 @@ function rushLines(){ // streaks past the camera while the nitro burns
 
 /* ---------- who is on the track ---------- */
 const pic=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
-function unit(id){
- const u=Cars.race(id);Object.assign(u,{id,turned:0,steer:0,lean:0,px:null,side:0,dim:1});
+function unit(look){ // look = a car with its parts
+ const u=Cars.race(look);Object.assign(u,{turned:0,steer:0,lean:0,px:null,side:0,dim:1});
  const night=W.T.night;for(const o of[...u.body.children,...u.wheels.map(w=>w.m)])if(o.material.envMapIntensity!==undefined&&o.material!==u.tail)o.material.envMapIntensity=night?1.55:.6;
  if(night){ // headlights on the road: two soft cones
   beamM??=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,map:pic(256,128,g=>{const m=g.createImageData(256,128);for(let y=0;y<128;y++)for(let x=0;x<256;x++){const a=x/255,wide=5+a*26,v=[46,82].reduce((s,c)=>{const e=(y-64-(c-64)*(1+a*.5))/wide;return s+Math.exp(-e*e*2.2)},0)*ss(0,.1,a)*Math.pow(1-a,1.5)*.62,i=(y*256+x)*4;m.data[i]=255*v;m.data[i+1]=238*v;m.data[i+2]=200*v;m.data[i+3]=255}g.putImageData(m,0,0)})});
   const b=new THREE.Mesh(new THREE.PlaneGeometry(22,9),beamM);b.rotation.x=-Math.PI/2;b.position.set(12.6,.03,0);b.renderOrder=2;u.g.add(b);u.beam=b}
  S.add(u.g);return u}
 function leave(){
- for(const u of[...cars,me])if(u){S.remove(u.g);u.tail.dispose();u.beam?.geometry.dispose()}
+ for(const u of[...cars,me])if(u){S.remove(u.g);u.tail.dispose();u.beam?.geometry.dispose();u.flame?.geometry.dispose()}
  for(const t of trucks){S.remove(t.g);for(const m of t.mats){m.map.dispose();m.dispose()}t.tail.dispose()}
- if(paint){W.group.remove(paint);paint.geometry.dispose()}crew?.free();crew=null;if(cans){toss(cans.a);toss(cans.b)}
- if(flame){flame.removeFromParent();flame.geometry.dispose()}cars=[];me=null;trucks=[];paint=cans=null;flame=null;smoke&&(smoke.p=[]);glow&&(glow.p=[]);if(marks){marks.pos.fill(0);marks.last={};marks.o.geometry.attributes.position.needsUpdate=true}
+ if(paint){W.group.remove(paint);paint.geometry.dispose()}crew?.free();crew=null;
+ cars=[];me=null;trucks=[];paint=null;smoke&&(smoke.p=[]);glow&&(glow.p=[]);if(marks){marks.pos.fill(0);marks.last={};marks.o.geometry.attributes.position.needsUpdate=true}
 }
+const HEAT=[[[.75,.9,1],[.06,.3,1]],[[1,.86,.5],[1,.26,.04]],[[.95,.8,1],[.5,.12,1]]]; // from the nozzle to the tip: blue, rocket, ion
 function fire(u){ // nitro: a row of glowing points behind every exhaust
- const n=18,p=[],z=[],c=[];for(const[e,y]of u.ex)for(let i=0;i<n;i++){const t=i/(n-1);p.push(-.05-1.9*t,y+.02*t,e);z.push(lerp(.34,.1,t)*(1+.35*Math.sin(t*11)*(1-t)));c.push(lerp(.75,.06,ss(0,.4,t)),lerp(.9,.3,ss(0,.8,t)),1,.62*(1-t)**.8+.05)}
+ const n=18,p=[],z=[],c=[];for(const[e,y,big=1,hot=0,out=0]of u.ex)for(let i=0;i<n;i++){const t=i/(n-1),[a,b]=HEAT[hot];p.push(-.05-out-(1.3+.6*big)*t,y+.02*t,e);z.push(lerp(.34,.1,t)*(.55+.45*big)*(1+.35*Math.sin(t*11)*(1-t)));c.push(...a.map((v,k)=>lerp(v,b[k],ss(0,k===1?.8:.4,t))),.62*(1-t)**.8+.05)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('size',new THREE.Float32BufferAttribute(z,1));g.setAttribute('tint',new THREE.Float32BufferAttribute(c,4));
- const o=new THREE.Points(g,glow.m);o.position.x=Cars.LIST[u.id].spec.ends[1];o.frustumCulled=false;o.renderOrder=6;o.visible=false;u.body.add(o);flame=o}
-function bottles(list){ // nitrogen cans standing on the road
- const a=new THREE.InstancedMesh(new THREE.CylinderGeometry(.27,.27,.86,16),new THREE.MeshStandardMaterial({map:pic(256,128,g=>{g.fillStyle='#1688d8';g.fillRect(0,0,256,128);g.fillStyle='#fff';g.fillRect(0,26,256,62);g.fillStyle='#0f6fb5';g.textAlign='center';g.textBaseline='middle';g.font='900 54px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';for(const x of[64,192])g.fillText('氮',x,59)}),emissive:'#0b6fc0',emissiveIntensity:.35,roughness:.25,metalness:.2}),list.length),b=new THREE.InstancedMesh(new THREE.CylinderGeometry(.1,.17,.26,12),new THREE.MeshStandardMaterial({color:'#e9eef2',roughness:.25,metalness:.9}),list.length);
- a.frustumCulled=b.frustumCulled=false;a.castShadow=true;S.add(a,b);return{a,b,list}}
+ const o=new THREE.Points(g,glow.m);o.position.x=Cars.LIST[u.id].spec.ends[1];o.frustumCulled=false;o.renderOrder=6;o.visible=false;u.body.add(o);u.flame=o}
 
 const rest=()=>new Promise(r=>setTimeout(r));
 /* builds everything one race needs. s = race state, g = choices of the player */
 async function enter(s,g,step=()=>{}){
  const fresh=!(W&&World.cur===W&&W.ti===g.track);await venue(g.track,g.small,v=>step(v*.5));if(!fresh)leave();step(.5);await rest();
- const ids=[...new Set([...s.cars.map(o=>o.id),g.car])];for(let i=0;i<ids.length;i++){Cars.race(ids[i]);step(.5+.22*(i+1)/ids.length);await rest()}
- cars=s.cars.map(o=>unit(o.id));me=unit(g.car);fire(me);
- const foes=s.cars.filter(o=>o.foe),load=[...foes.map(o=>o.id),g.car];
- for(let i=0;i<load.length;i++){const t=Cars.haul(i<load.length-1?i%2:g.rig,Cars.LIST[load[i]].name,Cars.hue(load[i]),g.small?.6:.9);trucks.push(t);S.add(t.g);step(.72+.2*(i+1)/load.length);await rest()}
- const slots=[...foes.map(o=>({d:o.slot,x:o.sx*HW})),{d:s.slot,x:s.sx*HW}];ways=slots.map((o,i)=>World.way(i,o));
- paint=W.gridPaint(slots,slots.length-1);cans=bottles(s.cans);crew=s.pits?pitCrew():null;
+ const ids=[...new Set([...s.cars.map(o=>o.look),g.look])];for(let i=0;i<ids.length;i++){Cars.race(ids[i]);step(.5+.22*(i+1)/ids.length);await rest()}
+ cars=s.cars.map(o=>unit(o.look));me=unit(g.look);s.cars.forEach((o,i)=>{if(o.net)fire(cars[i])});fire(me);
+ const foes=s.cars,load=[...foes.map(o=>o.look),g.look];
+ for(let i=0;i<load.length;i++){const t=Cars.haul(i<load.length-1?foes[i].rig??i%2:g.rig,Cars.LIST[Cars.read(load[i]).id].name,Cars.hue(load[i]),g.small?.6:.9);trucks.push(t);S.add(t.g);step(.72+.2*(i+1)/load.length);await rest()}
+ const slots=[...foes.map(o=>({d:o.slot,x:o.sx*HW})),{d:s.slot,x:s.sx*HW}];ways=slots.map((o,i)=>World.way(i,o));ways.by=0;while(ways.by<ways[0].len&&ways[0].at(ways.by).d<-79)ways.by+=.5; // as far as this the camera follows the first car
+ paint=W.gridPaint(slots,slots.length-1);crew=s.pits?pitCrew():null;const boards=[];for(const o of[...foes,s])boards[o.box]=[o.board||Cars.LIST[Cars.read(o.look).id].name,Cars.hue(o.look)];W.teams(boards);
  camX=s.x*HW;turn=pv=0;W.gate.visible=false;W.lights(0);
  // draw the busiest views once behind the loading screen, so that nothing stutters later
  parkTrucks(1);for(const u of[...cars,me])u.g.visible=true;
- look([-60,4,12],[-120,-18,0],70);flame.visible=true;gl.compile(S,cam);draw();flame.visible=false;step(1);await rest();
+ look([-60,4,12],[-120,-18,0],70);me.flame.visible=true;gl.compile(S,cam);draw();me.flame.visible=false;step(1);await rest();
 }
 
 /* ---------- placing things ---------- */
@@ -148,9 +146,9 @@ function pitCrew(){
  return{jack,run(dt,s,list,z0){
   const here=Math.abs(z0)<330;for(const h of men)h.visible=here;wheels.visible=here;if(!here){jackM.visible=false;return}
   const n=[0,0,0,0];let spare=0;jackM.visible=false;
-  for(const o of[...list,s]){const id=o===s?me.id:o.id,b=World.boxAt(id),T=o.pit===2?HALT-o.wait:-1; // T = seconds since the car stopped
+  for(const o of[...list,s]){const id=o.box,b=World.boxAt(id),T=o.pit===2?HALT-o.wait:-1; // T = seconds since the car stopped
    const want=o.pit===2?(o.wait<.3?1:2):o.pit===1&&o.go<150?1:0,p=at[id];at[id]=p<want?Math.min(want,p+dt*(p<1?.62:3.4)):Math.max(want,p-dt*(p>1?3.4:.55));
-   C.set(Cars.hue(id));
+   C.set(Cars.hue(o.look));
    for(let k=0;k<6;k++){const wheel=k<4,g=[b-2.6+k*1.04,-PIT.front-1.3-(k%2)*.9],
      r=wheel?[b+AX[k]+(AX[k]>0?.05:-.05),-PIT.box+SD[k]*2.3]:k===4?[b+3.1,-PIT.box-2.1]:[b-3.2,-PIT.box-2.2], // ready
      w=wheel?[r[0],-PIT.box+SD[k]*1.62]:k===4?[b+3.15,-PIT.box-.1]:[b-3.2,-PIT.box-2.2], // at work
@@ -172,22 +170,23 @@ function pitCrew(){
   free(){for(const h of[...men,wheels,jackM]){S.remove(h);h.geometry.dispose();h.dispose?.()}mt.dispose();jackM.material.dispose()}}}
 
 /* ---------- arrival film: one truck, one car ---------- */
-const FILM={park:4.4,doors:8.8,out:11.6,mine:16.6,end:19.4,door:i=>i<7?9.1+i*.3:16.9,go:i=>11.1+i*.42};
+const FILM={park:4.4,doors:8.8,out:11.6,mine:16.6,end:19.4,door:(i,n=8)=>i<n-1?9.1+i*.3:16.9,go:i=>11.1+i*.42}; // the last truck of the row is the player's
 const phase=t=>t<FILM.doors?0:t<FILM.out?1:t<FILM.mine?2:3;
 function truckBay(t,i,away){const b=World.bay(i),k=away-t.off; // metres still to go to its place
  put(t.g,b.d+b.nd*k,b.x+b.nx*k,0,Math.atan2(b.nx,b.nd),0,0,false)}
 function roll(t,s){for(const w of t.wheels)w.m.rotation.z=-w.q*s/w.R}
 const parkTrucks=open=>trucks.forEach((t,i)=>{truckBay(t,i,0);t.ramp(open);t.tail.emissiveIntensity=.5}); // the tail door folds up before the race, it would reach into the pit lane
 const drop=u=>{u=clamp(u,0,1);return u<.8?(u/.8)**2:1-.05*Math.sin((u-.8)/.2*Math.PI)}; // falls, lands, one small bounce
-function film(t){
+function film(t,s){
+ const few=trucks.length<4; // a duel brings two trucks: the camera comes closer and follows the rival's car
  trucks.forEach((k,i)=>{
   if(t<FILM.park){const d=-318-17.5*i+15.5*t;put(k.g,d,-3.3,0,0);roll(k,d);k.tail.emissiveIntensity=.5}
   else{const a=FILM.park+.1*i,u=clamp((t-a)/3.1,0,1),o=15*(1-u*u*(3-2*u));truckBay(k,i,o);roll(k,o);k.tail.emissiveIntensity=u<1?1.8:.4}
-  k.ramp(t<FILM.door(i)?0:drop((t-FILM.door(i))/1.25))});
+  const o=FILM.door(i,trucks.length);k.ramp(t<o?0:drop((t-o)/1.25))});
  if(t<FILM.park){const u=t/FILM.park;look([-250+u*6,5.3,1.25+u*.9],[-318+15.5*t-9,-2.6,2.1],58-u*6)}
- else if(t<FILM.doors){const u=ss(0,1,(t-FILM.park)/(FILM.doors-FILM.park));const d=-88-u*21;look([d,-.6,2.2+u*.5],[d-6,-18,2.1],72)}
- else if(t<FILM.out){const u=(t-FILM.doors)/(FILM.out-FILM.doors),d=-65-u*44;look([d,-9.4,1.9-u*.25],[d-10,-17.2,1.7],70)}
- else if(t<FILM.mine){const u=(t-FILM.out)/(FILM.mine-FILM.out);look([-67+u*4,5.9,1+u*.5],[lerp(-97,-84,ss(.05,.95,u)),-lerp(15,4,ss(.05,.95,u)),1.1],lerp(36,54,ss(.25,.75,u)))}
+ else if(t<FILM.doors){const u=ss(0,1,(t-FILM.park)/(FILM.doors-FILM.park));const d=-88-u*21;if(few)look([-82-u*6,-5-u*5,1.9+u*.4],[-106+u*4,-25+u*2,2.1],54);else look([d,-.6,2.2+u*.5],[d-6,-18,2.1],72)}
+ else if(t<FILM.out){const u=(t-FILM.doors)/(FILM.out-FILM.doors),d=-65-u*44;if(few)look([-83.5-u*2.5,-11-u*2,1.6-u*.2],[-98,-20.8,1.6],60);else look([d,-9.4,1.9-u*.25],[d-10,-17.2,1.7],70)}
+ else if(t<FILM.mine){const u=(t-FILM.out)/(FILM.mine-FILM.out);if(few){const a=ways[0].at(Math.min(s.cars[0].s,ways.by));look([-67+u*3,5.4,1.1+u*.3],[a.d+.6,a.x,a.h*.5+.9],lerp(30,50,ss(-100,-79,a.d)),0,24)}else look([-67+u*4,5.9,1+u*.5],[lerp(-97,-84,ss(.05,.95,u)),-lerp(15,4,ss(.05,.95,u)),1.1],lerp(36,54,ss(.25,.75,u)))}
  else inside(0,0)}
 /* the camera leaves the container right behind the car, along the same line */
 function inside(s,off){
@@ -216,19 +215,18 @@ function frame(dt,raw,mode,s,keys){
  W.tick(clock);if(W.gate.visible!==shown&&shown)parkTrucks(0);W.gate.visible=shown;
  const near=(d)=>{const L=World.path(W.ti).L;let z=(d-s.d)%L;if(z>L/2)z-=L;if(z<-L/2)z+=L;return z};
  if(mode==='film'||mode==='form'){ // everybody follows the line out of the container
-  if(cans)cans.a.visible=cans.b.visible=false;
-  list.forEach((o,i)=>{const u=cars[i];if(!o.foe){u.g.visible=false;return}
+  list.forEach((o,i)=>{const u=cars[i];
    const w=ways[i],a=w.at(o.s);u.g.visible=mode!=='film'||s.ft>FILM.doors-.2;put(u.g,a.d,a.x,a.h,a.yaw,a.pitch,0);if(u.beam)u.beam.visible=a.h<.02;const b=w.at(Math.min(w.len,o.s+3));animate(u,dt,{v:o.v,steer:clamp((b.yaw-a.yaw)*.9,-.5,.5),brake:o.v<.3||w.len-o.s<14})});
   const w=ways.at(-1),a=w.at(s.s),b=w.at(Math.min(w.len,s.s+3)),k=mode==='form'?s.off:0;
   me.g.visible=mode!=='film'||s.ft>FILM.doors-.2;put(me.g,a.d,a.x+k,a.h,a.yaw+(mode==='form'?s.st*.06*Math.min(1,s.v/6):0),a.pitch);if(me.beam)me.beam.visible=a.h<.02;animate(me,dt,{v:s.v,steer:clamp((b.yaw-a.yaw)*.9+(s.st||0)*.22,-.5,.5),brake:mode==='film'||keys.d||s.v<.2});
-  flame.visible=false;if(mode==='film')film(s.ft);else{parkTrucks(1);inside(s.s,s.off);camX=(a.x+k)*.9;turn=0}
+  me.flame.visible=false;if(mode==='film')film(s.ft,s);else{parkTrucks(1);inside(s.s,s.off);camX=(a.x+k)*.9;turn=0}
  }else{
-  if(cans)cans.a.visible=cans.b.visible=true;
   for(let i=0;i<n;i++){const o=list[i],u=cars[i],z=near(o.d);u.g.visible=z>-60&&z<420;if(!u.g.visible){u.px=null;continue}
    const close=z<130;u.shadow.visible=z<170;for(const w of u.wheels)w.st.visible=close;if(u.beam)u.beam.visible=z<200;
    const x=o.x*HW,vx=u.px===null||dt<=0?0:(x-u.px)/dt;u.px=x;u.side+=(clamp(vx,-9,9)-u.side)*Math.min(1,dt*6);
    const k=World.dir(o.d+6),t=World.dir(o.d),bend=Math.asin(clamp(t.x*k.z-t.z*k.x,-1,1));
-   put(u.g,o.d,x,o.pit?crew.jack(o):0,o.pit?o.py:Math.atan2(u.side,Math.max(9,o.v))*.9);animate(u,dt,{v:o.v,steer:clamp(bend*.8+(o.pit?o.py*1.4:u.side*.03),-.4,.4),brake:mode==='count'||o.braking,roll:-bend*.12*Math.min(1,o.v/40)})}
+   if(u.flame){u.flame.visible=!!o.on&&close;u.flame.scale.x=.75+Math.random()*.6}
+   put(u.g,o.d,x,o.pit&&crew?crew.jack(o):0,o.pit?o.py:Math.atan2(u.side,Math.max(9,o.v))*.9+(o.dr||0)*.42);animate(u,dt,{v:o.v,steer:clamp(bend*.8+(o.pit?o.py*1.4:u.side*.03),-.4,.4),brake:mode==='count'||o.braking,roll:-bend*.12*Math.min(1,o.v/40)})}
   // the player's car
   me.g.visible=true;
   const x=s.x*HW,p=s.v/TOP,off=Math.abs(s.x)>1.04,vx=me.px===null||dt<=0?0:(x-me.px)/dt,brake=mode==='count'||(mode==='race'&&keys.d),k=World.dir(s.d+6),t=World.dir(s.d),bend=Math.asin(clamp(t.x*k.z-t.z*k.x,-1,1));
@@ -238,9 +236,7 @@ function frame(dt,raw,mode,s,keys){
   if(mode==='done'&&s.fin)orbit(s);else chase(dt,s);
   for(let i=0;i<n;i++){const u=cars[i];if(!u.g.visible)continue;F.copy(cam.position);u.g.updateMatrixWorld();u.g.worldToLocal(F);if(Math.abs(F.x)<list[i].len/2+.35&&Math.abs(F.z)<1.35&&F.y<1.75)u.g.visible=false} // never look out of another car
  }
- // nitrogen cans turn and hover
- if(cans){const m=new THREE.Matrix4(),e=new THREE.Euler(),Q=new THREE.Quaternion(),v=new THREE.Vector3(),one=new THREE.Vector3(1,1,1);let n=0;const L=World.path(W.ti).L;cans.list.forEach((c,i)=>{let z=(c.d-s.d)%L;if(z<-L/2)z+=L;if(z>L/2)z-=L;if(c.t>0||z<-20||z>420)return;const h=.72+Math.sin(clock*2.6+i)*.1,a=World.at(c.d,c.x*HW,h);e.set(.35,clock*2+i,0);Q.setFromEuler(e);v.set(0,.52,0).applyQuaternion(Q);cans.a.setMatrixAt(n,m.compose(new THREE.Vector3(...a),Q,one));cans.b.setMatrixAt(n++,m.compose(v.add(new THREE.Vector3(...a)),Q,one))});cans.a.count=cans.b.count=n;cans.a.instanceMatrix.needsUpdate=cans.b.instanceMatrix.needsUpdate=true}
- if(mode==='count')W.lights(clamp(Math.floor((3.6-s.cnt)/.72)+1,0,5));else W.lights(0,mode==='race'&&s.t<4);
+ if(mode==='count')W.lights(s.cnt>3.6?0:clamp(Math.floor((3.6-s.cnt)/.72)+1,0,5));else W.lights(0,mode==='race'&&s.t<4);
  rush.visible=!calm&&mode==='race'&&!!s.on;if(rush.visible)rush.userData.run(dt,s.v*1.3);
  smoke.step(dt);glow.step(dt);shake=Math.max(0,shake-dt*2.4);draw()}
 function effects(dt,s,mode,x,yaw,off,p){
@@ -250,8 +246,8 @@ function effects(dt,s,mode,x,yaw,off,p){
    if((slide||burn)&&!off&&Math.random()<dt*52){const q=T.night?[.5,.54,.62]:[.9,.91,.93];smoke.put(World.at(d,wx,.18),[v[0]+(Math.random()-.5)*2,.5+Math.random()*.8,v[2]+(Math.random()-.5)*2],.75+Math.random()*.5,.5,2.6+Math.random(),q,.34)}
    if(off&&p>.12&&Math.random()<dt*46)smoke.put(World.at(d,wx,.15),[v[0]+(Math.random()-.5)*3,1+Math.random()*1.4,v[2]+(Math.random()-.5)*3],.6+Math.random()*.5,.4,2.4,dustC[T.id],.5)}}
  // flames
- flame.visible=!!s.on;if(s.on)flame.scale.x=.75+Math.random()*.6;
- if(s.on&&dt>0){const e=me.ex[0],l=Cars.LIST[me.id].spec.ends[1]-.5,a=World.at(s.d+l,x,e[1]);glow.put(a,[0,0,0],.05,2.1,1.6,[.2,.5,1],.2)}
+ me.flame.visible=!!s.on;if(s.on)me.flame.scale.x=.75+Math.random()*.6;
+ if(s.on&&dt>0){const e=me.ex[0],l=Cars.LIST[me.id].spec.ends[1]-.5,a=World.at(s.d+l,x,e[1]);glow.put(a,[0,0,0],.05,2.1,1.6,HEAT[e[3]||0][1].map(v=>.15+v*.7),.2)}
 }
 /* scraping along the barrier (side = -1 or 1), or bumping into a car (side = 0) */
 function spark(s,side,hard=.5){if(!me||!W)return;const t=World.dir(s.d);for(let i=0;i<7;i++){const a=World.at(s.d+(side?1.6-Math.random()*3.4:2.3),s.x*HW+(side||(Math.random()-.5)*1.4)*1,.3+Math.random()*.45);glow.put(a,[t.x*s.v*(.5+Math.random()*.4)+(Math.random()-.5)*6,1+Math.random()*3.4,t.z*s.v*(.5+Math.random()*.4)+(Math.random()-.5)*6],.3+Math.random()*.3,.11,.03,[1,.72,.3],1,11)}shake=Math.max(shake,hard)}
