@@ -24,10 +24,12 @@ const KIND={
  // wide arms with sharp shoulders
  arm:(k,r0,r1)=>{const a=k.w0??.03,b=k.w1??.05,m=lerp(r0,r1,.62);return[[r0,-a,m,-a*.9,r1,-b,r1,b,m,a*.9,r0,a]]}};
 function wheel(B,x,q,zo,w,k){
- const{M,full,p}=B,R=B.s.wheel,r=R*(k.r??.81),h=w/2,o=new THREE.Group(),g=new THREE.Group(),put=(e,m)=>{g.add(mesh(project(e,m),m));return e},seg=full?72:18,mid=(a,b,t)=>lerp(a,b,t);
+ const{M,full,p}=B,R=x>0&&B.s.front||B.s.wheel,r=R*(k.r??.81),h=w/2,o=new THREE.Group(),g=new THREE.Group(),put=(e,m)=>{g.add(mesh(project(e,m),m));return e},seg=full?72:18,mid=(a,b,t)=>lerp(a,b,t);
  const rub=[];{const H=(a,b)=>rub.push([a,b]);if(full){H(r-.01,-h+.03);H(r+.006,-h+.006);H(r+.016,-h);H(mid(r,R,.5),-h-.008);H(mid(r,R,.52),-h-.0065);H(mid(r,R,.8),-h-.005);H(R*.966,-h+.01);H(R*.989,-h+.028);H(R,-h+.05);for(const z of[-.52,-.18,.18,.52]){const c=z*h;H(R,c-.006);H(R-.007,c-.005);H(R-.007,c+.005);H(R,c+.006)}H(R,h-.05);H(R*.989,h-.028);H(R*.966,h-.01);H(mid(r,R,.8),h+.005);H(mid(r,R,.52),h+.0065);H(mid(r,R,.5),h+.008);H(r+.016,h);H(r+.006,h-.006);H(r-.01,h-.03)}else{H(r,-h);H(R*.96,-h);H(R,-h+.05);H(R,h-.05);H(R*.96,h);H(r,h)}}
  put(turned(rub,seg),M.rubber);put(turned([[R-.001,-h+.058],[R+.0012,-h+.064],[R+.0012,h-.064],[R-.001,h-.058]],seg),M.tread);
  if(k.band){const c=mid(r,R,k.bandAt??.3);const d=(k.bandW??.008)/2;put(turned([[c+d,h+.005],[c+d,h+.0092],[c-d,h+.0092],[c-d,h+.005]],seg),B.flat(k.band,.5))}
+ // marks of colour on the tyre: [colour, how far out, half height, [[from, to (degrees), how many blocks],...]]
+ if(k.marks&&full){const[col,at,d,A]=k.marks,c=mid(r,R,at)+d;for(const[a0,a1,n]of A)for(let i=0;i<n;i++){const a=(a0+(a1-a0)*i/n)*rad,b=(a1-a0)/n*.74*rad,e=new THREE.RingGeometry(c-d,c+d,4,1,a,b);e.translate(0,0,h+.0088);put(e,B.flat(col,.6))}}
  const sp=k.m||M.rim,lip=k.lip||sp,z1=h-.014,z0=h-(k.dish??.055),r0=k.r0??.034,r1=r*.955,dish=a=>lerp(z0,z1,clamp(a/r1,0,1)**(k.bend??1.7));
  put(turned(full?[[r+.006,h-.012],[r+.009,h-.002],[r+.004,h+.002],[r-.006,h-.001],[r-.013,h-.012],[r-.02,h-.05],[r-.03,-h+.05],[r-.012,-h+.02],[r+.004,-h+.012]]:[[r+.006,h-.004],[r-.02,h-.04],[r-.02,-h+.02]],seg),B.both(lip));
  if(k.edge)put(turned([[r+.0085,h],[r+.005,h+.0045],[r-.003,h+.0035],[r-.009,h-.004],[r-.011,h-.012]],seg),k.edge);
@@ -79,9 +81,13 @@ function make(s,p,kit,H){
  B.arches=(o={})=>{for(const[x,r,P]of[[xa,o.ra??s.wheel+.045,o.pa],[xb,o.rb??s.wheel+.045,o.pb]]){const c=P?Shape.round(P,o.r??.07,full?5:2).flat():[],k=full?56:22;if(!P)for(let i=0;i<k;i++){const a=i/k*2*PI;c.push(x+r*cos(a),s.wheel+(o.up||0)+r*sin(a))}B.body.cut('v',c,null,{r:0,dir:[0,0,-1],d:.07,cap:0,wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||B.a,L:.05,skip:p=>p[0]<xb&&p[1]<(B.heelY??-1)-.02})}};
  /* the lower corners of the tail are left open, also round to the side: the rear tyres can be seen. y = where the opening ends at the side */
  B.heel=(S,out,o={})=>{const R=s.wheel,y=o.y??out.at(-3)-.01,k={wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||M.gloss};S.cut('f',out,null,{r:.02,d:o.d??.07,dir:[1,0,0],cap:0,...k});B.heelY=y;B.body.cut('v',[xr-.4,-.1,xr-.4,y,xr+.04,y,xb-R*1.02,y-(o.fall??.03),xb-R*.5,-.1],null,{r:0,...k,skip:p=>p[1]<y-.05||p[0]>xb-R*1.1})};
- /* paint with a picture on a net. draw(g,L) works in metres: x along the net, y = way from the middle, + on the driver's right. L.at(view,a,b) = [x,y] of a place, L.on(q,x,y,f,turn) = upright writing on side q */
+ /* paint with a picture on a net. draw(g,L) works in metres: x along the net, y = way from the middle, + on the driver's right. L.at(view,a,b) = [x,y] of a place, L.on(q,x,y,f,turn) = upright writing on side q.
+    L.decal(w,h,place,f) = a picture of w x h metres that keeps its shape: f draws it around the middle (x to the right, y down), place(x,y) = where that lies on the net; L.side(q,x,y,turn) and L.top(x,z,turn) are such places */
  B.livery=(S,draw,o={})=>{const[ua,ub]=S.o.u,h=o.h||3.6,k=(o.k||400)*(full?1:.5),c=document.createElement('canvas');c.width=Math.round((ub-ua)*k);c.height=Math.round(h*k);const g=c.getContext('2d'),base=()=>g.setTransform(k,0,0,-k,-ua*k,h/2*k);base();
-  draw(g,{h,ua,ub,at:(v,a,b)=>{const[u,s]=S.inv(v,a,b);return[u,S.way(u,s)]},on:(q,x,y,f,turn=0)=>{g.save();g.setTransform(q*k,0,0,-q*k,(x-ua)*k,(h/2-q*y)*k);g.rotate(turn);f(g);g.restore();base()}});
+  draw(g,{h,ua,ub,at:(v,a,b)=>{const[u,s]=S.inv(v,a,b);return[u,S.way(u,s)]},on:(q,x,y,f,turn=0)=>{g.save();g.setTransform(q*k,0,0,-q*k,(x-ua)*k,(h/2-q*y)*k);g.rotate(turn);f(g);g.restore();base()},
+   side:(q,x,y,t=0)=>(a,b)=>{const[u,s]=S.inv('v',x+q*(a*cos(t)-b*sin(t)),y-a*sin(t)-b*cos(t));return[u,q*S.way(u,s)]},
+   top:(x,z,t=0)=>(a,b)=>{const c=z+a*sin(t)+b*cos(t),[u,s]=S.inv('t',x+a*cos(t)-b*sin(t),abs(c));return[u,(c<0?-1:1)*S.way(u,s)]},
+   decal:(w,hh,place,f,n=8)=>{const o=document.createElement('canvas'),W=o.width=Math.ceil(w*k),H=o.height=Math.ceil(hh*k),e=o.getContext('2d'),P=(i,j)=>place((i/n-.5)*w,(j/n-.5)*hh);e.setTransform(k,0,0,k,W/2,H/2);f(e);for(let i=0;i<n;i++)for(let j=0;j<n;j++){const p=P(i,j),a=P(i+1,j),b=P(i,j+1),X=i*W/n,Y=j*H/n,x=(a[0]-p[0])*n/W,y=(a[1]-p[1])*n/W,u=(b[0]-p[0])*n/H,v=(b[1]-p[1])*n/H;g.save();g.transform(x,y,u,v,p[0]-X*x-Y*u,p[1]-X*y-Y*v);const sw=min(W-X,W/n+1),sh=min(H-Y,H/n+1);g.drawImage(o,X,Y,sw,sh,X,Y,sw,sh);g.restore()}}});
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const m=B.paint('#ffffff',{map:t,...o.m});m.userData.net=h;return m};
  /* flat piece through points in space, t thick, on both sides of the car */
  B.slab=(pts,t,m,o={})=>{const n=pts.length,c=[0,1,2].map(k=>pts.reduce((a,q)=>a+q[k],0)/n);let N=[0,0,0];for(let i=0;i<n;i++)N=plus(N,cross(sub(pts[i],c),sub(pts[(i+1)%n],c)));N=unit(N);const u=unit(sub(sub(pts[1],pts[0]),[0,0,0])),e=unit(sub(u,[N[0]*dot(u,N),N[1]*dot(u,N),N[2]*dot(u,N)])),f=cross(N,e),flat=pts.flatMap(q=>{const d=sub(q,c);return[dot(d,e),dot(d,f)]});
