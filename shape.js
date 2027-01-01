@@ -12,10 +12,11 @@ function round(p,r=.012,n=3){
   for(let j=0;j<=n;j++){const s=j/n,q=(1-s)*(1-s)*t,w=s*s*t;o.push([bx+ux*q+vx*w,by+uy*q+vy*w])}}
  return o}
 const flip=p=>p.map((v,i)=>i%2?v:-v); // the same outline on the other side
-/* a band of width w along a line a,b,a,b,... w0 and w1 = width at both ends, in parts of w */
-function strip(p,w,w0=1,w1=1){
+/* a band of width w along a line a,b,a,b,... w0 and w1 = width at both ends, in parts of w; w2 = width in the middle: then it becomes a smooth blade */
+function strip(p,w,w0=1,w1=1,w2){
+ if(w2!==undefined){const n=p.length/2,o=[],P=i=>{i=clamp(i,0,n-1);return[p[i*2],p[i*2+1]]};for(let i=0;i<n-1;i++){const a=P(i-1),b=P(i),c=P(i+1),d=P(i+2);for(let j=0;j<5;j++){const s=j/5;for(let v=0;v<2;v++)o.push(.5*(2*b[v]+(c[v]-a[v])*s+(2*a[v]-5*b[v]+4*c[v]-d[v])*s*s+(3*b[v]-a[v]-3*c[v]+d[v])*s*s*s))}}p=[...o,...P(n-1)]}
  const k=p.length/2,L=[],O=[];let len=[0];for(let i=1;i<k;i++)len.push(len[i-1]+hypot(p[i*2]-p[i*2-2],p[i*2+1]-p[i*2-1]));
- for(let i=0;i<k;i++){const a=max(0,i-1),c=min(k-1,i+1),d=(u,v)=>{const x=p[v*2]-p[u*2],y=p[v*2+1]-p[u*2+1],l=hypot(x,y)||1;return[x/l,y/l]},e=i?d(a,i):d(i,c),f=i<k-1?d(i,c):d(a,i);let nx=-(e[1]+f[1]),ny=e[0]+f[0];const l=hypot(nx,ny)||1;nx/=l;ny/=l;const m=min(2.5,1/max(.3,-nx*e[1]+ny*e[0])),h=w/2*m*lerp(w0,w1,len[i]/len[k-1]);L.push(p[i*2]+nx*h,p[i*2+1]+ny*h);O.unshift(p[i*2]-nx*h,p[i*2+1]-ny*h)}
+ for(let i=0;i<k;i++){const a=max(0,i-1),c=min(k-1,i+1),d=(u,v)=>{const x=p[v*2]-p[u*2],y=p[v*2+1]-p[u*2+1],l=hypot(x,y)||1;return[x/l,y/l]},e=i?d(a,i):d(i,c),f=i<k-1?d(i,c):d(a,i);let nx=-(e[1]+f[1]),ny=e[0]+f[0];const l=hypot(nx,ny)||1;nx/=l;ny/=l;const m=min(2.5,1/max(.3,-nx*e[1]+ny*e[0])),s=len[i]/len[k-1],e0=lerp(w0,w1,s),h=w/2*m*(w2===undefined?e0:lerp(e0,w2,Math.sin(PI*s)));L.push(p[i*2]+nx*h,p[i*2+1]+ny*h);O.unshift(p[i*2]-nx*h,p[i*2+1]-ny*h)}
  return[...L,...O]}
 /* the same outline, d further out */
 function grow(p,d){
@@ -78,5 +79,5 @@ function grid(rows,{su=5,sv=5,cu=[],cv=[],q=1}={}){
 /* triangles of a grid of points */
 function tris(G,turn){const p=[];for(let i=0;i<G.length-1;i++)for(let j=0;j<G[i].length-1;j++){const a=G[i][j],b=G[i+1][j],c=G[i+1][j+1],d=G[i][j+1];if(turn)p.push(...a,...c,...b,...a,...d,...c);else p.push(...a,...b,...c,...a,...c,...d)}return p}
 const mirror=p=>{const o=new Array(p.length);for(let i=0;i<p.length;i+=9)for(let v=0;v<3;v++){const s=i+[0,2,1][v]*3,d=i+v*3;o[d]=p[s];o[d+1]=p[s+1];o[d+2]=-p[s+2]}return o};
-return{geo,round,flip,strip,grow,soft,fine,warp,plate,sheet,wall,bead,curve,grid,tris,mirror};
+return{geo,round,flip,strip,grow,soft,fine,warp,plate,sheet,wall,bead,slopes,curve,grid,tris,mirror};
 })();

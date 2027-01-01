@@ -73,15 +73,16 @@ let R; // race state, plain JSON
 let ways=[]; // the line of every car from its container to the grid
 const keys={l:0,r:0,u:0,d:0,h:0,n:0}; // h = drift, n = nitro
 
+const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}; // in any order
 function grid(){
  const car=S.car,kit=S.kit[car]||{},look=Cars.word(car,kit),duel=race.type==='duel',lvl=race.level,pits=LAPS>1?1:0,o=[];
  const place=i=>({d:-6-7.5*i,x:i%2?-.45:.45}),when=LAPS>2?[1,2,1,2,2,1,2]:[1,1,0,1,1,0,1]; // lap after which a rival stops for tyres
- const spare=car<8?car:6,field=[0,1,2,3,4,5,6,7].filter(i=>i!==spare); // every car has its own garage; the one of the seventh day moves into that of the car left out
+ const field=mix(Cars.LIST.map((c,i)=>i).filter(i=>i!==car)).slice(0,7),spare=[0,1,2,3,4,5,6,7].filter(i=>i!==car&&!field.includes(i)),box=i=>i<8?i:spare.shift(); // other rivals every time. The first eight cars have a garage of their own, the rest move into the free ones
  const foe=(name,look,box,q,i,more)=>({name,id:Cars.read(look).id,look:String(look),box,col:Cars.hue(look),foe:1,len:LONG,d:q.d,x:q.x,tx:q.x,lv:0,slot:q.d,sx:q.x,s:0,v:0,top:MAX*(lvl||1)*(1-i*.016),fin:0,pd:0,row:7-i,ty:1,pit:0,go:0,wait:0,py:0,stop:pits*when[i],halt:3+(i*5%7)*.2,...more});
  if(duel)o.push(foe(race.foe.n,race.foe.look,race.host?1:0,{d:-6,x:race.host?-.45:.45},0,{net:1,rig:race.foe.rig,board:race.foe.n,stop:0,halt:View.HALT,dr:0,on:0}));
- else FOES.forEach((name,i)=>o.push(foe(name,field[i],field[i],place(i),i)));
+ else FOES.forEach((name,i)=>o.push(foe(name,field[i],box(field[i]),place(i),i)));
  const q=duel?{d:-6,x:race.host?.45:-.45}:place(7),p=duel&&race.even?Store.EVEN:Store.perf(car,kit);
- R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):spare,p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
+ R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
  plot();
 }
 const plot=()=>{ways=[...R.cars.filter(o=>o.foe),R].map((o,i)=>World.way(i,{d:o.slot,x:o.sx*HW}))};

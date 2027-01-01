@@ -4,7 +4,7 @@ const Store=(()=>{
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,whole=(v,a,b,d=a)=>Number.isFinite(v)?clamp(Math.round(v),a,b):d;
 
 /* ---------- catalogue ---------- */
-/* cars, compared with the first one in per cent: v = top speed, a = pick-up, g = grip in bends, h = how little a bump costs */
+/* cars, compared with the first one in per cent: v = top speed, a = pick-up, g = grip in bends, h = how little a bump costs. fresh = shown first in the shop */
 const CARS=[
  {price:0,v:0,a:0,g:0,h:0,kind:'耐力原型車，鯊魚鰭'},
  {price:8800,v:2,a:3,g:3,h:0,kind:'耐力原型車，貫穿尾燈'},
@@ -14,7 +14,18 @@ const CARS=[
  {price:3000,v:0,a:2,g:2,h:10,kind:'GT 賽車，斜紋塗裝'},
  {price:6000,v:1,a:1,g:4,h:10,kind:'GT 賽車，長車頭'},
  {price:5200,v:1,a:1,g:1,h:20,kind:'GT 賽車，高尾翼'},
- {price:0,gift:1,v:3,a:6,g:4,h:15,kind:'龍鱗超跑，只送不賣'}];
+ {price:0,gift:1,v:3,a:6,g:4,h:15,kind:'龍鱗超跑，只送不賣'},
+ {price:13500,fresh:1,v:4,a:5,g:2,h:5,kind:'古銅超跑，環車燈帶'},
+ {price:7600,fresh:1,v:1.5,a:5,g:3,h:5,kind:'白藍超跑，六角光環燈'},
+ {price:14500,fresh:1,v:3,a:8,g:4,h:5,kind:'冰藍超跑，直立光劍燈'},
+ {price:6800,fresh:1,v:1,a:6,g:3,h:5,kind:'亮黃超跑，虎爪尾燈'},
+ {price:11000,fresh:1,v:1.5,a:5,g:6,h:5,kind:'賽道版，六角鱗片塗裝'},
+ {price:18000,fresh:1,v:4.5,a:9,g:3,h:0,kind:'玫瑰金超跑，交叉光刃'},
+ {price:16000,fresh:1,v:3,a:8,g:5,h:5,kind:'賽道版，玻璃圓頂座艙'},
+ {price:20000,fresh:1,v:5,a:8,g:5,h:5,kind:'限量超跑，紅線魚鰭'},
+ {price:12800,fresh:1,v:3.5,a:8,g:3,h:0,kind:'敞篷超跑，雙防滾架'},
+ {price:10200,fresh:1,v:3,a:6,g:3,h:5,kind:'亮紫超跑，閃電尾燈'},
+ {price:8900,fresh:1,v:2,a:5,g:5,h:5,kind:'紅黑超跑，蓮瓣尾燈'}];
 /* parts: bought once, then they fit every car. n = names of levels 1 to 4 */
 const LEVEL=[0,600,1400,2800,5000];
 const PARTS={
@@ -102,9 +113,10 @@ const friend=f=>known(obj(f).c)?{c:f.c,n:nick(f.n),a:face(f.a)?f.a:'h1',r:whole(
 function mend(raw){
  const d=fresh(),s={...d,...obj(raw)};
  s.v=1;s.at=whole(s.at,0,9e15);if(!CODE.test(s.id))s.id=d.id;s.name=nick(s.name);s.coins=whole(s.coins,0,9999999);s.nitro=whole(s.nitro,0,999);
- s.cars=uniq([0,...arr(s.cars).filter(i=>Number.isInteger(i)&&CARS[i])]);if(!s.cars.includes(s.car))s.car=s.cars.at(-1);s.rig=whole(s.rig,0,1);
+ {const all=uniq([...arr(s.cars),...arr(s.newer)].filter(i=>Number.isInteger(i)&&i>=0&&i<99));s.cars=uniq([0,...all.filter(i=>CARS[i])]);s.newer=all.filter(i=>!CARS[i]);if(!s.newer.length)delete s.newer} // newer = cars of a later version: they wait here
+ if(!s.cars.includes(s.car))s.car=s.cars.at(-1);s.rig=whole(s.rig,0,1);
  const own=p=>/^[wreajc]\d$/.test(p)&&+p[1]>0&&PARTS[p[0]].n[+p[1]];s.parts=uniq(arr(s.parts).filter(own));
- const kits={};for(const[i,k]of Object.entries(obj(s.kit)))if(CARS[i]){const q={};for(const x in PARTS)if(s.parts.includes(x+obj(k)[x]))q[x]=+k[x];kits[i]=q}s.kit=kits;
+ const kits={};for(const[i,k]of Object.entries(obj(s.kit)))if(CARS[i]||s.newer?.includes(+i)){const q={};for(const x in PARTS)if(s.parts.includes(x+obj(k)[x]))q[x]=+k[x];kits[i]=q}s.kit=kits;
  s.faces=uniq(arr(s.faces).filter(i=>face(i)&&face(i).from!=='free'));if(!has(s,s.face))s.face='h1';
  s.day={n:whole(obj(s.day).n,0,99999),last:String(obj(s.day).last||'').slice(0,10)};s.got=uniq(arr(s.got).filter(i=>typeof i==='string')).slice(0,99);
  const n=whole(obj(s.rank).n,0,999);s.rank={n,best:Math.max(n,whole(obj(s.rank).best,0,999))};
@@ -116,7 +128,7 @@ const has=(s,id)=>face(id)?.from==='free'||s.faces.includes(id);
 function merge(a,b){
  a=mend(a);b=mend(b);const s=mend(b),top=(x,y)=>Math.max(x,y),main=b.stat.race>=a.stat.race?b:a,id=a.friends.length||a.out.length?a.id:b.id; // a code that friends use already stays
  s.id=id;s.name=b.name!==nick('')?b.name:a.name;s.face=b.face!=='h1'?b.face:a.face;s.coins=top(a.coins,b.coins);s.nitro=top(a.nitro,b.nitro);
- for(const k of['cars','parts','faces','got'])s[k]=uniq([...a[k],...b[k]]);s.car=main.car;s.rig=main.rig;s.kit={};for(const i of s.cars)if(a.kit[i]||b.kit[i])s.kit[i]={...a.kit[i],...b.kit[i]};
+ for(const k of['cars','parts','faces','got'])s[k]=uniq([...a[k],...b[k]]);{const l=uniq([...a.newer||[],...b.newer||[]]);if(l.length)s.newer=l}s.car=main.car;s.rig=main.rig;s.kit={};for(const i of s.cars)if(a.kit[i]||b.kit[i])s.kit[i]={...a.kit[i],...b.kit[i]};
  s.day={n:top(a.day.n,b.day.n),last:a.day.last>b.day.last?a.day.last:b.day.last};s.rank={n:top(a.rank.n,b.rank.n),best:top(a.rank.best,b.rank.best)};
  for(const k in s.stat)s.stat[k]=k==='roads'?uniq([...a.stat.roads,...b.stat.roads]):top(a.stat[k],b.stat[k]);s.log=uniq([...b.log,...a.log].map(l=>JSON.stringify(l))).slice(0,12).map(l=>JSON.parse(l));
  const one=(l,k)=>l.filter((o,i)=>o[k]!==id&&l.findIndex(p=>p[k]===o[k])===i);s.friends=one([...a.friends,...b.friends],'c').slice(0,60);s.out=one([...a.out,...b.out],'to').filter(o=>o.k!=='ask'||!s.friends.some(f=>f.c===o.to)).slice(0,60);

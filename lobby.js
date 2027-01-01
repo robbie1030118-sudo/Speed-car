@@ -8,7 +8,7 @@ const num=n=>Math.round(n).toLocaleString('en-US'),coins=n=>h('span',{cls:'coin'
 let S,api,at='home',arg={},from=null,shut=null; // save, the game, view on show, its state, button that opened it
 
 /* ---------- pictures of cars and parts: one sheet each ---------- */
-const carPic=i=>h('i',{cls:'pic car',css:`background-position:${i%3*50}% ${Math.floor(i/3)*100/3}%`}),rigPic=i=>h('i',{cls:'pic car',css:`background-position:${i*50}% 100%`}),
+const carPic=i=>h('i',{cls:'pic car',css:`background-position:${i%4*100/3}% ${Math.floor(i/4)*20}%`}),rigPic=i=>carPic(20+i),
  partPic=(k,i)=>h('i',{cls:'pic part',css:`background-position:${i*25}% ${'wreaj'.indexOf(k)*25}%`});
 const coatPic=(i,car)=>{const p=Parts.COATS[i]||Cars.LIST[car].pal;return h('i',{cls:'pic coat',css:`background:linear-gradient(115deg,${p.a} 62%,${p.b} 62% 84%,${p.a} 84%)`})};
 const facePic=id=>h('i',{cls:'pic mug'},Art.face(id));
@@ -64,8 +64,8 @@ event:{title:'活動中心',draw(b,f){
 
 shop:{title:'商城',draw(b,f){
  const t=arg.tab||'car';b.append(tabs([['car','賽車'],['nitro','氮氣'],['part','零件'],['coat','烤漆'],['face','頭像']],t,k=>{arg={tab:k};draw(true)}));
- if(t==='car'){const i=arg.pick??=Store.CARS.map((c,i)=>i).filter(i=>!S.cars.includes(i)&&!Store.CARS[i].gift).sort((a,b)=>Store.CARS[a].price-Store.CARS[b].price)[0]??S.car,c=Store.CARS[i],own=S.cars.includes(i);
-  b.append(h('div',{cls:'tiles'},Store.CARS.map((c,i)=>({c,i})).sort((a,b)=>(a.c.gift||0)-(b.c.gift||0)||a.c.price-b.c.price).map(({c,i})=>tile({k:'c-'+i,now:arg.pick===i,on:()=>{arg.pick=i;draw()}},carPic(i),Cars.LIST[i].name,null,S.cars.includes(i)?mark('已擁有','own'):c.gift?mark('第七天送','gift'):mark(coins(c.price))))));
+ if(t==='car'){const i=arg.pick??=Store.CARS.map((c,i)=>i).filter(i=>!S.cars.includes(i)&&!Store.CARS[i].gift).sort((a,b)=>(Store.CARS[b].fresh||0)-(Store.CARS[a].fresh||0)||Store.CARS[a].price-Store.CARS[b].price)[0]??S.car,c=Store.CARS[i],own=S.cars.includes(i);
+  const row=(t,f)=>b.append(h('h3',{cls:'ink'},t),h('div',{cls:'tiles'},Store.CARS.map((c,i)=>({c,i})).filter(f).sort((a,b)=>(a.c.gift||0)-(b.c.gift||0)||a.c.price-b.c.price).map(({c,i})=>tile({k:'c-'+i,now:arg.pick===i,on:()=>{arg.pick=i;draw()}},carPic(i),Cars.LIST[i].name,null,S.cars.includes(i)?mark('已擁有','own'):c.gift?mark('第七天送','gift'):mark(coins(c.price))))));row('新車',q=>q.c.fresh);row('經典',q=>!q.c.fresh);
   f.append(h('div',{cls:'about'},h('b',{},Cars.LIST[i].name),h('small',{},c.kind)),bars(i,{},S.car===i?null:undefined),own?h('button',{type:'button',cls:S.car===i?'alt':'go',disabled:S.car===i,k:'buy',on:()=>{S.car=i;keep();draw()}},S.car===i?'正在開這台':'開這台'):c.gift?h('button',{type:'button',cls:'go',k:'buy',on:()=>go('event')},'去活動中心領'):buy(c.price,'購買',()=>{const ok=Store.buyCar(S,i);if(ok){S.car=i;note(Cars.LIST[i].name+' 是你的了')}return ok}))}
  else if(t==='nitro')b.append(h('div',{cls:'big1'},h('i',{cls:'pic ico1'},Art.icon('nitro')),h('div',{},h('b',{},'你有 '+S.nitro+' 瓶'),h('p',{},'買一瓶有兩條全滿的氮氣。第一條用完，才會有第二條。'),h('p',{},'一場比賽最多用一瓶，路上不會有。比賽時按住 Shift（手機按「氮氣」）就加速。'))),
   h('div',{cls:'offers'},Store.NITRO.map((n,i)=>h('div',{},h('b',{},n.n+' 瓶'),i?h('small',{},'比單買省 '+(Store.NITRO[0].price*n.n-n.price)):null,buy(n.price,'購買',()=>Store.buyNitro(S,i)&&(note('買到 '+n.n+' 瓶氮氣'),true),'n-'+i)))));

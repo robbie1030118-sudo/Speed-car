@@ -21,7 +21,11 @@ function mats(){
  M.carbon=P('#16191c',.55,0,{envMapIntensity:.55,specularIntensity:.6});M.black=P('#07080a',.85,0);M.hole=new THREE.MeshBasicMaterial({color:'#030405'});
  M.glass=P('#04070a',.04,.1,{envMapIntensity:.5});M.rubber=P('#17181a',.82,0);M.rim=P('#22252a',.3,.85);M.steel=P('#b4b9be',.28,1);M.disc=P('#6d7176',.4,.9);M.chrome=P('#e4e8ec',.12,1);
  M.head=new THREE.MeshStandardMaterial({color:'#fff',emissive:'#e8f4ff',emissiveIntensity:2.2});
- M.gloss=P('#0a0b0d',.16,.1,{clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.8});M.lens=P('#3a0207',.12,.1,{clearcoat:1,envMapIntensity:.9});M.gun=P('#4a4f55',.34,.9,{side:2});M.ti=P('#7f8aa6',.24,1,{side:2});M.gold=P('#b98a3c',.3,.95);M.inner=P('#0d0e10',.7,.2,{side:2});
+ M.gloss=P('#0a0b0d',.16,.1,{clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.8});M.lens=P('#3a0207',.12,.1,{clearcoat:1,envMapIntensity:.9});M.gun=P('#4a4f55',.34,.9,{side:2});M.ti=P('#7f8aa6',.24,1,{side:2});M.gold=P('#b98a3c',.3,.95);M.inner=P('#0d0e10',.7,.2,{side:2});M.dark=P('#050607',.9,0,{side:2,envMapIntensity:.35});
+ M.led=new THREE.MeshStandardMaterial({color:'#fff',emissive:'#f2f8ff',emissiveIntensity:2.6,toneMapped:false});M.amber=new THREE.MeshStandardMaterial({color:'#3a1d00',emissive:'#ff8a14',emissiveIntensity:1.3});M.well=Object.assign(new THREE.MeshBasicMaterial({color:'#030405'}),{side:THREE.BackSide});
+ M.cover=P('#ffffff',.03,0,{transparent:true,opacity:.13,depthWrite:false,envMapIntensity:1.5,clearcoat:1});M.pane=P('#05090c',.03,.1,{transparent:true,opacity:.66,depthWrite:false,envMapIntensity:1.15,clearcoat:1});M.silver=P('#c9ced3',.24,.9);M.satin=P('#121417',.45,.25);
+ // carbon: two by two twill, one picture = eight threads
+ M.weave=P('#ffffff',.42,.2,{clearcoat:.55,clearcoatRoughness:.12,envMapIntensity:.5,map:(t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})(canvas(128,128,g=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++){const a=(i+j)%4<2,x=i*16,y=j*16,l=a?g.createLinearGradient(x,0,x+16,0):g.createLinearGradient(0,y,0,y+16);const k=a?['#15181b','#34393f','#15181b']:['#0a0b0d','#1b1f23','#0a0b0d'];k.forEach((c,n)=>l.addColorStop(n/2,c));g.fillStyle=l;g.fillRect(x,y,16,16)}}))});M.weave.userData.uv=[.036,.036];
  // wire mesh with real holes in it
  M.mesh=new THREE.MeshStandardMaterial({color:'#8c939b',roughness:.45,metalness:.75,side:2,alphaTest:.45,alphaToCoverage:true,map:(t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;return t})(canvas(128,222,g=>{g.clearRect(0,0,128,222);g.strokeStyle='#33373c';g.lineWidth=17;const h=(x,y)=>{g.beginPath();for(let i=0;i<7;i++){const a=(i+.5)*Math.PI/3;g.lineTo(x+74*Math.cos(a),y+74*Math.sin(a))}g.stroke()};for(const[x,y]of[[0,0],[128,0],[64,111],[0,222],[128,222],[-64,111],[192,111]])h(x,y)}))});
 }
@@ -33,9 +37,64 @@ const X0=-2.6,XL=5.2;
 let Q=1; // geometry detail: 1 in the showroom, less on the track
 const TX=new Map(); // painted textures, shared by both versions of a car. Key: car and paint
 
+/* ---------- workshop: what every builder of bodies needs. Places are metres on the car ---------- */
+/* B = {G, top(x,z), W(x), on(x,y,side,out) a point on its side, over(x,z,up) a point on top of it, kit} */
+function helpers({G,top,W,on,over,kit}){
+ const surf=(fn,nu,nv,uv,out,mat)=>{ // fn(u,v) -> Vector3
+  nu=Math.max(2,Math.round(nu*Q));nv=Math.max(2,Math.round(nv*Q));
+  const P=[],U=[],I=[];for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const u=i/nu,v=j/nv,p=fn(u,v);P.push(p.x,p.y,p.z);const q=uv?uv(p,u,v):[u,v];U.push(q[0],q[1])}
+  const w=nv+1;for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=i*w+j;I.push(a,a+w,a+1,a+1,a+w,a+w+1)}
+  const a=fn(.5,.5),b=fn(.51,.5).sub(a),c=fn(.5,.51).sub(a);if(b.cross(c).dot(out)<0)for(let i=0;i<I.length;i+=3)[I[i],I[i+1]]=[I[i+1],I[i]];
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
+  g.computeVertexNormals();const m=new THREE.Mesh(g,mat);G.add(m);return m};
+ const A={G,top,W,on,surf,full:Q===1,
+  text:(t,col,w,h)=>canvas(w,h,g=>{g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.font='900 '+h*.78+'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';g.fillText(t,w/2,h*.54)}),
+  wing:f=>{if(!kit.w)f()}, // the wing the car came with
+  add:m=>{G.add(m);return m},
+  both:f=>{f(1);f(-1)},
+  top4(c,mat,o=.007){return surf((u,v)=>over(lerp(lerp(c[0],c[2],u),lerp(c[6],c[4],u),v),lerp(lerp(c[1],c[3],u),lerp(c[7],c[5],u),v),o),26,26,null,V(0,1,0),mat)},
+  side4(c,q,mat,o=.007){return surf((u,v)=>on(lerp(lerp(c[0],c[2],u),lerp(c[6],c[4],u),v),lerp(lerp(c[1],c[3],u),lerp(c[7],c[5],u),v),q,o),20,12,q>0?null:(p,u,v)=>[1-u,v],V(0,0,q),mat)},
+  box(x,y,z,l,t,w,mat=M.carbon,rz=0,rx=0,ry=0){const m=new THREE.Mesh(new THREE.BoxGeometry(l,t,w),mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);return A.add(m)},
+  // flat plate drawn in the side view (x,y), given a thickness across z
+  plate(p,z,t,mat=M.carbon){const q=new THREE.Shape();for(let i=0;i<p.length;i+=2)i?q.lineTo(p[i],p[i+1]):q.moveTo(p[i],p[i+1]);const g=new THREE.ExtrudeGeometry(q,{depth:t,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:1});const m=new THREE.Mesh(g,mat);m.position.z=z-t/2;return A.add(m)},
+  // flat plate drawn from above (x,z)
+  floor(p,y,t,mat=M.carbon){const q=new THREE.Shape();for(let i=0;i<p.length;i+=2)i?q.lineTo(p[i],p[i+1]):q.moveTo(p[i],p[i+1]);const g=new THREE.ExtrudeGeometry(q,{depth:t,bevelEnabled:false});const m=new THREE.Mesh(g,mat);m.rotation.x=Math.PI/2;m.position.y=y+t;return A.add(m)},
+  foil(x,y,ch,span,ang,mat=M.carbon){ // smooth wing section
+  const q=new THREE.Shape(),n=14,pt=(t,u)=>{const th=.075*ch*Math.sqrt(Math.sin(Math.PI*Math.pow(t,.6))),cb=-.07*ch*Math.sin(Math.PI*t);return[ch*(.5-t),cb+u*th]};for(let i=0;i<=n;i++){const a=pt(i/n,1);i?q.lineTo(...a):q.moveTo(...a)}for(let i=n;i>=0;i--)q.lineTo(...pt(i/n,-1));
+   const m=new THREE.Mesh(Shape.soft(new THREE.ExtrudeGeometry(q,{depth:span,bevelEnabled:false})),mat);m.rotation.z=-ang;m.position.set(x,y,-span/2);return A.add(m)},
+  // glowing tail light, drawn from behind in (z,y)
+  tail(p,x,mat){const q=new THREE.Shape();for(let i=0;i<p.length;i+=2)i?q.lineTo(p[i],p[i+1]):q.moveTo(p[i],p[i+1]);const m=new THREE.Mesh(new THREE.ExtrudeGeometry(q,{depth:.03,bevelEnabled:false}),mat);m.rotation.y=-Math.PI/2;m.position.x=x;return A.add(m)},
+  tube(z,y,r,x,l=.16){const a=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,24,1,true),M.steelD||(M.steelD=Object.assign(M.steel.clone(),{side:2})));a.rotation.z=Math.PI/2;a.position.set(x,y,z);A.add(a);const b=new THREE.Mesh(new THREE.CircleGeometry(r*.96,24),M.hole);b.rotation.y=-Math.PI/2;b.position.set(x+.02,y,z);A.add(b)},
+  mirror(x,y,z,mat){A.both(q=>{A.box(x,y-.03,q*(z-.11),.05,.015,.2,M.carbon);const m=new THREE.Mesh(new THREE.SphereGeometry(.1,18,12),mat);m.scale.set(.75,.55,1.05);m.position.set(x,y,q*z);A.add(m);A.box(x-.066,y,q*z,.008,.07,.15,M.glass)})},
+  decal(t,bg,fg,w=256,h=256,round){return new THREE.MeshPhysicalMaterial({transparent:true,roughness:.4,clearcoat:1,map:canvas(w,h,g=>{if(bg){g.fillStyle=bg;g.beginPath();round?g.ellipse(w/2,h/2,w/2-3,h/2-3,0,0,7):g.roundRect(3,3,w-6,h-6,16);g.fill()}g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font='italic 900 '+h*.68+'px "Barlow Condensed","Arial Narrow",sans-serif';g.fillText(t,w*.48,h*.54)})})},
+  number(c,mat){A.top4(c,mat,.009)}
+ };
+ return A}
+/* tools for one end of a car. map(across, up, how far out) puts a place on it into space */
+function face(A,map,o){const{dir,red:tail,full}=o;
+ const T={...o,map,
+   add:(g,m)=>A.add(new THREE.Mesh(g,m)),
+   // plate in the plane of the face, from c0 to c1 outwards
+   one:(p,c0,c1,m,o={})=>T.add(Shape.plate(Shape.round(p,o.r??.008,full?3:1),c0,c1,{map,L:full?o.L??.1:.17,bevel:full?o.b??.003:0,holes:(o.holes||[]).map(h=>Shape.round(h,o.r??.008,full?3:1))}),m),
+   put:(p,c0,c1,m,o={})=>{T.one(p,c0,c1,m,o);T.one(Shape.flip(p),c0,c1,m,{...o,holes:o.holes?.map(Shape.flip)})},
+   // wire mesh inside an opening
+   mesh:(p,c=-.02,o={})=>{for(const q of o.one?[p]:[p,Shape.flip(p)])T.add(Shape.sheet(Shape.round(q,o.r??.02,full?3:1),{map:(a,b)=>map(a,b,c),L:full?.14:.25,uv:(a,b)=>[a/(o.s||.021),b/(o.s||.021)/1.734]}),full?M.mesh:M.carbon)},
+   // a line of light on a bed of gloss black. p = the points along it, w = its width, t = how much is left of it at both ends
+   line:(p,w,o={})=>{const t=o.t||[1,1],c=o.c??.006,b=o.bed??.011;for(const q of o.one?[p]:[p,Shape.flip(p)]){const e=Shape.strip(q,w,...t);if(b)T.one(Shape.grow(e,b),c-.03,c-.003,o.bm||M.gloss,{r:.006,b:.002,L:full?o.L??T.L:.17});T.one(e,c-.012,c+.001,o.m||tail,{r:.003,b:.0015,L:full?o.L??T.L:.17})}},
+   // something glowing: a thin bar of light, a little way inside
+   lamp:(p,o={})=>{const c=o.c??-.02,m=o.m||tail;for(const q of o.one?[p]:[p,Shape.flip(p)])T.one(q,c-(o.t??.014),c,m,{r:o.r??.004,b:.002,L:o.L})},
+   pipe:(z,y,r,o={})=>{const l=o.l??.17,m=o.m||M.ti,n=full?30:12,[px,py]=map(z,y,0),c=o.c??.03,prof=[[r*.9,-l],[r*.94,-.05],[r,-.012],[r+.004,0],[r-.001,.004],[r-.007,0],[r-.009,-.02],[r*.84,-l*.9]];
+    const g=new THREE.Mesh(new THREE.LatheGeometry(prof.map(p=>new THREE.Vector2(p[0],p[1])),n),m);g.rotation.z=-dir*Math.PI/2;g.position.set(px+dir*c,py,z);if(o.k)g.scale.set(1,1,o.k);A.add(g);
+    const b=new THREE.Mesh(new THREE.CircleGeometry(r*.9,n),M.hole);b.rotation.y=dir*Math.PI/2;b.position.set(px+dir*(c-l*.55),py,z);if(o.k)b.scale.x=o.k;A.add(b)}};
+ return T}
+/* soft shadow on the ground under a car */
+function shade(G){
+ const sh=new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.3),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(256,128,g=>{g.filter='blur(9px)';g.fillStyle='rgba(0,0,0,.9)';g.beginPath();g.roundRect(34,24,188,80,16);g.fill()})}));
+ sh.rotation.x=-Math.PI/2;sh.position.y=.004;G.add(sh);return sh}
+
 /* ---------- body. kit = parts from the garage (parts.js), tk = name of its painted textures ---------- */
 function makeBody(s,pal,kit={},tk=s){
- mats();
+ mats();if(s.build)return Coach.make(s,pal,kit,{M,Q,helpers,face,shade});
  const G=new THREE.Group(),h=s.hard,D=curve(s.deck,h),F=curve(s.fender,h),W=curve(s.width,h),C=curve(s.roof,h),CW=curve(s.cabin,h),Y=curve(s.sill,h);
  const [xf,xr]=s.ends,[xa,xb]=s.axles,R=s.wheel,RA=R+(s.gap||.045);
  const cabin=(x,z)=>{if(x>s.roof[0][0]||x<s.roof.at(-1)[0])return 0;const q=Math.abs(z)/CW(x);return q>=1?0:Math.max(0,C(x)-D(x))*(1-Math.pow(q,s.cn||5))};
@@ -49,13 +108,10 @@ function makeBody(s,pal,kit={},tk=s){
   else if(part===1){const a=t*Math.PI/2;p.z=sg*(w-r+r*Math.sin(a));p.y=top(x,w-r)-r*(1-Math.cos(a))}
   else{const[z,y]=side(x,t);p.z=sg*z;p.y=y}
   return bow(x,p.z,p)};
- const surf=(fn,nu,nv,uv,out,mat)=>{ // fn(u,v) -> Vector3
-  nu=Math.max(2,Math.round(nu*Q));nv=Math.max(2,Math.round(nv*Q));
-  const P=[],U=[],I=[];for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){const u=i/nu,v=j/nv,p=fn(u,v);P.push(p.x,p.y,p.z);const q=uv?uv(p,u,v):[u,v];U.push(q[0],q[1])}
-  const w=nv+1;for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=i*w+j;I.push(a,a+w,a+1,a+1,a+w,a+w+1)}
-  const a=fn(.5,.5),b=fn(.51,.5).sub(a),c=fn(.5,.51).sub(a);if(b.cross(c).dot(out)<0)for(let i=0;i<I.length;i+=3)[I[i],I[i+1]]=[I[i+1],I[i]];
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
-  g.computeVertexNormals();const m=new THREE.Mesh(g,mat);G.add(m);return m};
+ const A=helpers({G,top,W,kit,on(x,y,q,o=0){const r=rad(x),y1=top(x,W(x)-r)-r,z=side(x,clamp((y1-y)/(y1-Y(x)),0,1))[0];return bow(x,z,V(0,y,q*(z+o)))},over:(x,z,o)=>bow(x,z,V(0,top(x,z)+o,z))}),surf=A.surf;
+ Object.assign(A,{D,F,C,Y,
+  cab4(c,q,mat,o=.008){const f=(u,v)=>{const x=lerp(lerp(c[0],c[2],u),lerp(c[6],c[4],u),v),k=lerp(lerp(c[1],c[3],u),lerp(c[7],c[5],u),v),z=CW(x)*Math.pow(1-k,1/(s.cn||5));return V(x,D(x)+(C(x)-D(x))*k+o*.6,q*(z+o))};return surf(f,26,16,null,V(0,.4,q),mat)},
+  screen(x0,x1,a,b,mat){return surf((u,v)=>{const x=lerp(x0,x1,u),z=(v*2-1)*CW(x)*lerp(a,b,u);return V(x,top(x,z)+.008,z)},26,40,null,V(.5,1,0),mat)}});
  // paint, with the wheel arches cut out per pixel
  const key=[xa,xb,R,RA,s.in||.5].join();
  const paint=(map,cut)=>{const m=new THREE.MeshPhysicalMaterial({map,roughness:pal.rough??.34,metalness:pal.metal??.25,clearcoat:pal.coat??1,clearcoatRoughness:.06,envMapIntensity:pal.env??.85,side:THREE.DoubleSide});
@@ -73,32 +129,6 @@ function makeBody(s,pal,kit={},tk=s){
  const cap=(x,map,o)=>{const m=new THREE.MeshPhysicalMaterial({map,roughness:.5,metalness:.2,clearcoat:.5});surf((u,v)=>{const z=(u*2-1)*(W(x)-.004),w=W(x),r=rad(x),e=Math.abs(z)-(w-r),yt=e>0?top(x,w-r)-r+Math.sqrt(Math.max(0,r*r-e*e)):top(x,z);return bow(x,z,V(0,lerp(yt,Y(x),v),z))},60,10,p=>[p.z/2.1+.5,p.y/1.26],V(o,0,0),m)};
  cap(xf,tF,1);if(!s.tail)cap(xr,tR,-1);
 
- /* helpers that lay things onto the body surface */
- const A={G,top,W,D,F,C,Y,surf,full:Q===1,
-  text:(t,col,w,h)=>canvas(w,h,g=>{g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.font='900 '+h*.78+'px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';g.fillText(t,w/2,h*.54)}),
-  wing:f=>{if(!kit.w)f()}, // the wing the car came with
-  on(x,y,q,o=0){const r=rad(x),y1=top(x,W(x)-r)-r,z=side(x,clamp((y1-y)/(y1-Y(x)),0,1))[0];return bow(x,z,V(0,y,q*(z+o)))}, // a point on its side
-  add:m=>{G.add(m);return m},
-  both:f=>{f(1);f(-1)},
-  top4(c,mat,o=.007){const f=(u,v)=>{const x=lerp(lerp(c[0],c[2],u),lerp(c[6],c[4],u),v),z=lerp(lerp(c[1],c[3],u),lerp(c[7],c[5],u),v);return bow(x,z,V(0,top(x,z)+o,z))};return surf(f,26,26,null,V(0,1,0),mat)},
-  side4(c,q,mat,o=.007){const f=(u,v)=>{const x=lerp(lerp(c[0],c[2],u),lerp(c[6],c[4],u),v),y=lerp(lerp(c[1],c[3],u),lerp(c[7],c[5],u),v),r=rad(x),y1=top(x,W(x)-r)-r,z=side(x,clamp((y1-y)/(y1-Y(x)),0,1))[0];return bow(x,z,V(0,y,q*(z+o)))};return surf(f,20,12,q>0?null:(p,u,v)=>[1-u,v],V(0,0,q),mat)},
-  cab4(c,q,mat,o=.008){const f=(u,v)=>{const x=lerp(lerp(c[0],c[2],u),lerp(c[6],c[4],u),v),k=lerp(lerp(c[1],c[3],u),lerp(c[7],c[5],u),v),z=CW(x)*Math.pow(1-k,1/(s.cn||5));return V(x,D(x)+(C(x)-D(x))*k+o*.6,q*(z+o))};return surf(f,26,16,null,V(0,.4,q),mat)},
-  screen(x0,x1,a,b,mat){return surf((u,v)=>{const x=lerp(x0,x1,u),z=(v*2-1)*CW(x)*lerp(a,b,u);return V(x,top(x,z)+.008,z)},26,40,null,V(.5,1,0),mat)},
-  box(x,y,z,l,t,w,mat=M.carbon,rz=0,rx=0,ry=0){const m=new THREE.Mesh(new THREE.BoxGeometry(l,t,w),mat);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);return A.add(m)},
-  // flat plate drawn in the side view (x,y), given a thickness across z
-  plate(p,z,t,mat=M.carbon){const q=new THREE.Shape();for(let i=0;i<p.length;i+=2)i?q.lineTo(p[i],p[i+1]):q.moveTo(p[i],p[i+1]);const g=new THREE.ExtrudeGeometry(q,{depth:t,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:1});const m=new THREE.Mesh(g,mat);m.position.z=z-t/2;return A.add(m)},
-  // flat plate drawn from above (x,z)
-  floor(p,y,t,mat=M.carbon){const q=new THREE.Shape();for(let i=0;i<p.length;i+=2)i?q.lineTo(p[i],p[i+1]):q.moveTo(p[i],p[i+1]);const g=new THREE.ExtrudeGeometry(q,{depth:t,bevelEnabled:false});const m=new THREE.Mesh(g,mat);m.rotation.x=Math.PI/2;m.position.y=y+t;return A.add(m)},
-  foil(x,y,ch,span,ang,mat=M.carbon){ // smooth wing section
-  const q=new THREE.Shape(),n=14,pt=(t,u)=>{const th=.075*ch*Math.sqrt(Math.sin(Math.PI*Math.pow(t,.6))),cb=-.07*ch*Math.sin(Math.PI*t);return[ch*(.5-t),cb+u*th]};for(let i=0;i<=n;i++){const a=pt(i/n,1);i?q.lineTo(...a):q.moveTo(...a)}for(let i=n;i>=0;i--)q.lineTo(...pt(i/n,-1));
-   const m=new THREE.Mesh(Shape.soft(new THREE.ExtrudeGeometry(q,{depth:span,bevelEnabled:false})),mat);m.rotation.z=-ang;m.position.set(x,y,-span/2);return A.add(m)},
-  // glowing tail light, drawn from behind in (z,y)
-  tail(p,x,mat){const q=new THREE.Shape();for(let i=0;i<p.length;i+=2)i?q.lineTo(p[i],p[i+1]):q.moveTo(p[i],p[i+1]);const m=new THREE.Mesh(new THREE.ExtrudeGeometry(q,{depth:.03,bevelEnabled:false}),mat);m.rotation.y=-Math.PI/2;m.position.x=x;return A.add(m)},
-  tube(z,y,r,x,l=.16){const a=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,24,1,true),M.steelD||(M.steelD=Object.assign(M.steel.clone(),{side:2})));a.rotation.z=Math.PI/2;a.position.set(x,y,z);A.add(a);const b=new THREE.Mesh(new THREE.CircleGeometry(r*.96,24),M.hole);b.rotation.y=-Math.PI/2;b.position.set(x+.02,y,z);A.add(b)},
-  mirror(x,y,z,mat){A.both(q=>{A.box(x,y-.03,q*(z-.11),.05,.015,.2,M.carbon);const m=new THREE.Mesh(new THREE.SphereGeometry(.1,18,12),mat);m.scale.set(.75,.55,1.05);m.position.set(x,y,q*z);A.add(m);A.box(x-.066,y,q*z,.008,.07,.15,M.glass)})},
-  decal(t,bg,fg,w=256,h=256,round){return new THREE.MeshPhysicalMaterial({transparent:true,roughness:.4,clearcoat:1,map:canvas(w,h,g=>{if(bg){g.fillStyle=bg;g.beginPath();round?g.ellipse(w/2,h/2,w/2-3,h/2-3,0,0,7):g.roundRect(3,3,w-6,h-6,16);g.fill()}g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font='italic 900 '+h*.68+'px "Barlow Condensed","Arial Narrow",sans-serif';g.fillText(t,w*.48,h*.54)})})},
-  number(c,mat){A.top4(c,mat,.009)}
- };
  const tail=new THREE.MeshStandardMaterial({color:'#2a0004',emissive:'#ff0c12',emissiveIntensity:1.6,roughness:.3,toneMapped:false});A.red=tail;
  /* one end of the car: a skin with relief and real openings, and the tools that put things in and onto it. Places on it are (across, up, how far out). dir = 1 nose, -1 tail */
  const end=(dir,o,map2)=>{
@@ -108,20 +138,7 @@ function makeBody(s,pal,kit={},tk=s){
   const map=(z,y,c=0)=>[x0+bw*(z/w)**2+dir*(rel(z,y)+c),y,z],full=Q===1;
   const skin=new THREE.MeshPhysicalMaterial({map:map2,roughness:pal.rough??.34,metalness:pal.metal??.25,clearcoat:pal.coat??1,clearcoatRoughness:.06,envMapIntensity:pal.env??.85,side:2,alphaTest:.5,alphaToCoverage:true});
   surf((u,v)=>{const k=u*2-1,y=lerp(roof(Math.abs(k)*w),yb,v);return V(...map(k*(v?wide(y):w),y))},84,30,p=>[p.z/2.1+.5,p.y/1.26],V(dir,0,0),skin);
-  const T={map,dir,red:tail,w,y1,yb,roof,wide,full,x:x0,
-   add:(g,m)=>A.add(new THREE.Mesh(g,m)),
-   // plate in the plane of the face, from c0 to c1 outwards
-   one:(p,c0,c1,m,o={})=>T.add(Shape.plate(Shape.round(p,o.r??.008,full?3:1),c0,c1,{map,L:o.L??.1,bevel:full?o.b??.003:0,holes:(o.holes||[]).map(h=>Shape.round(h,o.r??.008,full?3:1))}),m),
-   put:(p,c0,c1,m,o={})=>{T.one(p,c0,c1,m,o);T.one(Shape.flip(p),c0,c1,m,{...o,holes:o.holes?.map(Shape.flip)})},
-   // wire mesh inside an opening
-   mesh:(p,c=-.02,o={})=>{for(const q of o.one?[p]:[p,Shape.flip(p)])T.add(Shape.sheet(Shape.round(q,o.r??.02,full?3:1),{map:(a,b)=>map(a,b,c),L:.14,uv:(a,b)=>[a/(o.s||.021),b/(o.s||.021)/1.734]}),full?M.mesh:M.carbon)},
-   // a line of light on a bed of gloss black. p = the points along it, w = its width, t = how much is left of it at both ends
-   line:(p,w,o={})=>{const t=o.t||[1,1],c=o.c??.006,b=o.bed??.011;for(const q of o.one?[p]:[p,Shape.flip(p)]){const e=Shape.strip(q,w,...t);if(b)T.one(Shape.grow(e,b),c-.03,c-.003,o.bm||M.gloss,{r:.006,b:.002,L:o.L});T.one(e,c-.012,c+.001,o.m||tail,{r:.003,b:.0015,L:o.L})}},
-   // something glowing: a thin bar of light, a little way inside
-   lamp:(p,o={})=>{const c=o.c??-.02,m=o.m||tail;for(const q of o.one?[p]:[p,Shape.flip(p)])T.one(q,c-(o.t??.014),c,m,{r:o.r??.004,b:.002,L:o.L})},
-   pipe:(z,y,r,o={})=>{const l=o.l??.17,m=o.m||M.ti,n=full?30:12,[px,py]=map(z,y,0),c=o.c??.03,prof=[[r*.9,-l],[r*.94,-.05],[r,-.012],[r+.004,0],[r-.001,.004],[r-.007,0],[r-.009,-.02],[r*.84,-l*.9]];
-    const g=new THREE.Mesh(new THREE.LatheGeometry(prof.map(p=>new THREE.Vector2(p[0],p[1])),n),m);g.rotation.z=-dir*Math.PI/2;g.position.set(px+dir*c,py,z);if(o.k)g.scale.set(1,1,o.k);A.add(g);
-    const b=new THREE.Mesh(new THREE.CircleGeometry(r*.9,n),M.hole);b.rotation.y=dir*Math.PI/2;b.position.set(px+dir*(c-l*.55),py,z);if(o.k)b.scale.x=o.k;A.add(b)}};
+  const T=face(A,map,{dir,red:tail,w,y1,yb,roof,wide,full,x:x0});
   for(const[p,d=.1,o2={}]of o.holes||[])for(const q of o2.one?[p]:[p,Shape.flip(p)]){const e=Shape.round(q,o2.r??.02,full?3:1);
    T.add(Shape.wall(e,-d,0,map),o2.wall||M.inner);if(!o2.open)T.add(Shape.sheet(e,{map:(a,b)=>map(a,b,-d),L:.14}),M.hole);if(full&&o2.rim!==0)T.add(Shape.bead(e.map(([a,b])=>map(a,b,0)),o2.rim||.0045),o2.lip||M.gloss)}
   return T};
@@ -130,8 +147,7 @@ function makeBody(s,pal,kit={},tk=s){
  for(const x of[xa,xb])for(const q of[-1,1]){const l=new THREE.Mesh(new THREE.CylinderGeometry(RA+.012,RA+.012,.28,40,1,true),M.hole.clone());l.material.side=THREE.BackSide;l.rotation.x=Math.PI/2;l.position.set(x,R,q*(W(x)-.16));A.add(l);wheel(G,x,q,W(x)-(s.poke??.015),R,x===xa?s.tyre[0]:s.tyre[1],s,pal,kit.r)}
  if(s.tail)s.tail.parts(end(-1,s.tail,tR),A,pal,M);
  s.parts(A,pal,tail);const ex=Parts.fit(A,pal,s,kit);
- const sh=new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.3),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(256,128,g=>{g.filter='blur(9px)';g.fillStyle='rgba(0,0,0,.9)';g.beginPath();g.roundRect(34,24,188,80,16);g.fill()})}));
- sh.rotation.x=-Math.PI/2;sh.position.y=.004;G.add(sh);Object.assign(G.userData,{tail,shadow:sh,ex});
+ Object.assign(G.userData,{tail,shadow:shade(G),ex});
  return G;
 }
 function wheel(G,x,q,zo,R,w,s,pal,sty){
@@ -330,6 +346,7 @@ const LIST=[
   A.plate([-.3,1.07,-.8,1.17,-2.2,1.12,-2.42,1.0,-2.42,.6,-1.3,.84],0,.014);A.plate([-.3,1.085,-.8,1.185,-2.2,1.135,-2.43,1.01,-2.43,.98,-2.2,1.105,-.8,1.155,-.3,1.055],0,.02,au);
   A.box(-.06,1.13,0,.36,.085,.34);A.box(.125,1.135,0,.014,.056,.28,M.hole);A.mirror(.86,.84,.84,au)}}}
 ];
+LIST.push(...Super); // the newer ones are built another way
 function gtParts(A,p,t,o){
  const x=o.x;splitter(A,2.26,.98,.13);A.floor([.95,-1,.95,1,-.98,1,-.98,-1],.075,.022);const c=o.sh||0;A.screen(1.1+c,.28+c,.93,.86,M.glass);
  A.both(q=>{A.cab4([.74+c,.14,-.5+c,.14,-.46+c,.84,.14+c,.86],q,M.glass);A.cab4([-.58+c,.2,-1.1+c,.24,-.92+c,.66,-.54+c,.8],q,M.glass);if(o.sh)A.side4([.98,.3,.78,.3,.68,.66,.86,.7],q,M.hole);else A.side4([-.3,.32,-.66,.3,-.74,.78,-.5,.78],q,M.hole);
@@ -394,10 +411,10 @@ let R,scene,cam,envs={},key,fill,back,stage,cur,mirror,frame;
 const cache={};
 /* a look is a car and the parts on it, written as one word: '3' or '3|w2r1c5'. Looks also arrive from other players, so nothing in them is trusted */
 const word=(id,kit)=>{let t='';for(const k in Parts.count)if(kit?.[k])t+=k+kit[k];return t?id+'|'+t:String(id)};
-const read=w=>{const m=/^(\d)(?:\|((?:[wreajc]\d)+))?$/.exec(String(w))||[0,0],kit={};for(const[,k,n]of(m[2]||'').matchAll(/(.)(.)/g))if(+n>0&&+n<Parts.count[k])kit[k]=+n;return{id:Math.min(LIST.length-1,+m[1]),kit}};
+const read=w=>{const m=/^(\d{1,2})(?:\|((?:[wreajc]\d)+))?$/.exec(String(w))||[0,0],kit={};for(const[,k,n]of(m[2]||'').matchAll(/(.)(.)/g))if(+n>0&&+n<Parts.count[k])kit[k]=+n;return{id:Math.min(LIST.length-1,+m[1]),kit}};
 const coat=(id,c)=>{const p=LIST[id].pal,k=Parts.COATS[c];return k?{...p,...k,band:p.band&&k.b}:p};
 /* textures of looks that nobody uses any more are let go; the cars as delivered stay */
-const keep=(map,key,most,drop)=>{const v=map.get(key);map.delete(key);map.set(key,v);const o=[...map.keys()].filter(k=>String(k).includes('|'));for(const k of o.slice(0,Math.max(0,o.length-most))){const q=map.get(k);map.delete(k);drop(q)}return v};
+const keep=(map,key,most,drop)=>{const v=map.get(key);if(v===undefined)return;map.delete(key);map.set(key,v);const o=[...map.keys()].filter(k=>String(k).includes('|'));for(const k of o.slice(0,Math.max(0,o.length-most))){const q=map.get(k);map.delete(k);drop(q)}return v};
 const body=w=>{const{id,kit}=read(w),tk=kit.c?id+'|'+kit.c:String(id),b=makeBody(LIST[id].spec,coat(id,kit.c),kit,tk);keep(TX,tk,3,q=>q.forEach(t=>t.dispose()));return Q===1?gather(b):b};
 /* a car for the showroom is made of hundreds of pieces: all that share a material become one mesh */
 function gather(G){
@@ -427,7 +444,7 @@ function init(el){
  stage=new THREE.Group();const f=new THREE.Mesh(new THREE.CircleGeometry(14,64),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(512,512,g=>{const l=g.createRadialGradient(256,256,20,256,256,256);l.addColorStop(0,'rgba(74,79,86,.90)');l.addColorStop(.35,'rgba(44,48,53,.93)');l.addColorStop(1,'rgba(22,24,27,0)');g.fillStyle=l;g.fillRect(0,0,512,512)})}));
  f.rotation.x=-Math.PI/2;f.renderOrder=.5;stage.add(f);stage.visible=false;scene.add(stage);return true;
 }
-const hue=w=>{const{id:i,kit}=read(w),p=LIST[i].pal,k=Parts.COATS[kit.c];if(k)return kit.c===6?k.b:k.a;return p.c&&i!==7?p.c:i===2||i===1||i===7?p.b:p.a}; // the colour people remember a car by
+const hue=w=>{const{id:i,kit}=read(w),p=LIST[i].pal,k=Parts.COATS[kit.c];if(k)return kit.c===6?k.b:k.a;return p.hue||p.c&&i!==7?p.c:i===2||i===1||i===7?p.b:p.a}; // the colour people remember a car by
 const clear=()=>{if(cur)scene.remove(cur);if(mirror)scene.remove(mirror);cur=mirror=null};
 function show(id,a,w,h,dpr,ox=0,view={}){
  if(view.car!=null){const m=model(id);if(m.userData.car!==view.car){m.userData.car=view.car;m.userData.label(LIST[read(view.car).id].name,hue(view.car))}}
@@ -442,17 +459,17 @@ function show(id,a,w,h,dpr,ox=0,view={}){
 const snap=(id,w,h,a=-.72)=>{show(id,a,w,h,1,0,String(id).startsWith('rig')?{fit:13.4,pitch:.12,y:1.9}:{fit:5.3,use:1,pitch:.16});const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(R.domElement,0,0);return c};
 
 /* ---------- versions for the track: same shapes with fewer triangles, merged into a handful of meshes ---------- */
-let trimM;
-function trim(){ // every plain material of a car in one: colour, roughness, metal and glow travel with the vertices
- if(trimM)return trimM;trimM=new THREE.MeshStandardMaterial({vertexColors:true,envMapIntensity:.75});
- trimM.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace('void main() {','attribute vec3 rme;varying vec3 vR;\nvoid main() {\nvR=rme;');
+const trims=[];
+function trim(k=0){ // every plain material of a car in one: colour, roughness, metal and glow travel with the vertices. k = 1: painted, under a clear coat
+ if(trims[k])return trims[k];const t=trims[k]=k?new THREE.MeshPhysicalMaterial({vertexColors:true,envMapIntensity:.85,clearcoat:1,clearcoatRoughness:.06}):new THREE.MeshStandardMaterial({vertexColors:true,envMapIntensity:.75});
+ t.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace('void main() {','attribute vec3 rme;varying vec3 vR;\nvoid main() {\nvR=rme;');
   q.fragmentShader=q.fragmentShader.replace('void main() {','varying vec3 vR;\nvoid main() {').replace('#include <roughnessmap_fragment>','float roughnessFactor=vR.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vR.y;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vColor*vR.z;')};
- return trimM}
+ return t}
 function bake(root,skip=()=>false){ // -> [{geometry, material}], in root space
  root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),sets=new Map(),P=new THREE.Vector3(),N=new THREE.Vector3(),M4=new THREE.Matrix4(),N3=new THREE.Matrix3();
  const walk=o=>{if(skip(o))return;if(o.isMesh)add(o);o.children.forEach(walk)};
  const add=o=>{const g=o.geometry,pos=g.attributes.position,nor=g.attributes.normal,uv=g.attributes.uv,ix=g.index,n=ix?ix.count:pos.count,ms=[].concat(o.material),parts=Array.isArray(o.material)&&g.groups.length?g.groups:[{start:0,count:n,materialIndex:0}];M4.multiplyMatrices(inv,o.matrixWorld);N3.getNormalMatrix(M4);const turn=M4.determinant()<0;
-  for(const q of parts){const m=ms[q.materialIndex||0],plain=!m.map&&!m.userData.keep,key=plain?'trim':m;let s=sets.get(key);if(!s)sets.set(key,s={p:[],n:[],c:[],r:[],u:[],i:[],m:plain?trim():m,plain});
+  for(const q of parts){const m=ms[q.materialIndex||0],plain=!m.map&&!m.userData.keep,lac=plain&&m.userData.paint?1:0,key=plain?lac:m;let s=sets.get(key);if(!s)sets.set(key,s={p:[],n:[],c:[],r:[],u:[],i:[],m:plain?trim(lac):m,plain});
    const seen=new Map(),e=m.emissive&&m.emissiveIntensity&&(m.emissive.r+m.emissive.g+m.emissive.b)>0?m.emissiveIntensity:m.isMeshBasicMaterial&&m.color.g>.5?1.4:0,c=e&&m.emissive?m.emissive:m.color;
    const at=(j,f)=>{const id=j*2+f;let k=seen.get(id);if(k===undefined){k=s.p.length/3;seen.set(id,k);P.fromBufferAttribute(pos,j).applyMatrix4(M4);N.fromBufferAttribute(nor,j).applyMatrix3(N3).normalize();if(f)N.negate();s.p.push(P.x,P.y,P.z);s.n.push(N.x,N.y,N.z);if(plain){s.c.push(c.r,c.g,c.b);s.r.push(m.roughness??1,m.metalness??0,e)}else s.u.push(uv?uv.getX(j):0,uv?uv.getY(j):0)}return k};
    for(let t=q.start;t<Math.min(n,q.start+q.count);t+=3){let[a,b,d]=[0,1,2].map(v=>ix?ix.getX(t+v):t+v);if(turn)[b,d]=[d,b];if(!plain||m.side!==THREE.BackSide)s.i.push(at(a,0),at(b,0),at(d,0));if(plain&&m.side)s.i.push(at(a,1),at(d,1),at(b,1))}}};
@@ -465,7 +482,7 @@ function race(w){
   // glowing parts have no map: give them their own mesh so that braking can change them
   const parts=bake(m,o=>o===u.shadow||u.wheels.includes(o)||o.material===u.tail),tails=bake(m,o=>o===u.shadow||u.wheels.includes(o)||(o.isMesh&&o.material!==u.tail));m.traverse(o=>{if(o.isMesh&&o!==u.shadow)o.geometry.dispose()});
   return{parts,tail:tails[0]?.g,wheels,sh:u.shadow,ex:u.ex||LIST[id].ex.map(([z,y])=>[z,y,1,0])}})());
- const b=keep(tuned,w,3,b=>{for(const q of[...b.parts,...b.wheels])q.g.dispose();b.tail?.dispose();b.sh.geometry.dispose();b.sh.material.map.dispose();b.sh.material.dispose();const maps=new Set([...TX.values()].flat());for(const{m}of b.parts)if(m!==trimM){if(m.map&&!maps.has(m.map))m.map.dispose();m.dispose()}});
+ const b=keep(tuned,w,3,b=>{for(const q of[...b.parts,...b.wheels])q.g.dispose();b.tail?.dispose();b.sh.geometry.dispose();b.sh.material.map.dispose();b.sh.material.dispose();const maps=new Set([...TX.values()].flat());for(const{m}of b.parts)if(!trims.includes(m)){if(m.map&&!maps.has(m.map))m.map.dispose();m.dispose()}});
  const G=new THREE.Group(),hull=new THREE.Group(),mk=(g,m,p=hull)=>{const q=new THREE.Mesh(g,m);q.castShadow=q.receiveShadow=true;p.add(q);return q};G.rotation.order='YZX';G.add(hull);
  for(const q of b.parts)mk(q.g,q.m);const tail=new THREE.MeshStandardMaterial({color:'#2a0204',emissive:'#ff120a',roughness:.3,toneMapped:false});if(b.tail)mk(b.tail,tail).castShadow=false;
  const wheels=b.wheels.map(w=>{const st=new THREE.Group(),f=new THREE.Group(),q=mk(w.g,trim(),f);st.position.set(w.x,w.y,w.z);f.rotation.y=w.flip;st.add(f);G.add(st);return{st,m:q,R:w.R,q:w.flip?-1:1,front:w.x>0}});
