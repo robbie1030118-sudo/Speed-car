@@ -17,6 +17,8 @@ const KIND={
  swirl:(k,r0,r1)=>{const a=k.w0??.014,b=k.w1??.024,t=(k.turn??.3)*r1,L=[],O=[];for(let i=0;i<=6;i++){const s=i/6,x=lerp(r0,r1,s),y=t*s*s,w=lerp(a,b,s);L.push(x,y-w);O.unshift(x,y+w)}const q=[];for(let i=0;i<O.length;i+=2)q.push(O[i],O[i+1]);return[[...L,...q]]},
  // straight spokes
  bar:(k,r0,r1)=>{const a=k.w0??.02,b=k.w1??.014;return[[r0,-a,r1,-b,r1,b,r0,a]]},
+ // open frames: two long spokes to the rim, inside them a stem that forks at both ends
+ cage:(k,r0,r1)=>{const P=[],w=k.w0??.008,bar=(a,b,c,d,h)=>{const l=hypot(c-a,d-b),x=(d-b)/l*h,y=(c-a)/l*h;P.push([a+x,b-y,c+x,d-y,c-x,d+y,a-x,b+y])};bar(.69*r1,0,.4*r1,0,w*.9);for(const q of[-1,1]){bar(r0,q*.016,.952*r1,q*.306*r1,w);bar(.94*r1,q*.295*r1,.69*r1,0,w*.8);bar(.43*r1,0,.31*r1,q*.105*r1,w*.8)}return P},
  // wide arms with sharp shoulders
  arm:(k,r0,r1)=>{const a=k.w0??.03,b=k.w1??.05,m=lerp(r0,r1,.62);return[[r0,-a,m,-a*.9,r1,-b,r1,b,m,a*.9,r0,a]]}};
 function wheel(B,x,q,zo,w,k){
@@ -57,8 +59,8 @@ function make(s,p,kit,H){
  const mirrored=g=>{const e=g.index?g.toNonIndexed():g.clone(),a=e.attributes.position.array,n=e.attributes.normal?.array;for(let i=0;i<a.length;i+=9){for(let k=0;k<3;k++){let t=a[i+3+k];a[i+3+k]=a[i+6+k];a[i+6+k]=t;if(n){t=n[i+3+k];n[i+3+k]=n[i+6+k];n[i+6+k]=t}}for(let v=2;v<9;v+=3){a[i+v]=-a[i+v];if(n)n[i+v]=-n[i+v]}}return e};
  B.pair=(g,m)=>{add(g,m);add(mirrored(g),m)};
  B.net=(o,base)=>{const S=net({mirror:true,...o},full,M,add);nets.push([S,base||B.a]);return S};
- /* the shell. bow = [how far the corners of the nose lie behind its tip, power, same for the tail, power] */
- B.shell=(o,base)=>{const[bf,pf,br,pr]=o.bow,w=o.w0||.95,F=(u,y,z)=>{const r=abs(z)/w;return[u-bf*r**pf*ss(xf-(o.lf||1),xf,u)+br*r**pr*ss(xr+(o.lr||.8),xr,u),y,z]};
+ /* the shell. bow = [how far the corners of the nose lie behind its tip, power, same for the tail, power]; each of the two lengths may be a function of the way across. bulge = [function of the way across: how far the nose stands out there, over this length] */
+ B.shell=(o,base)=>{const[bf,pf,br,pr]=o.bow,w=o.w0||.95,fb=typeof bf==='function'?bf:z=>bf*(z/w)**pf,[bu,lu]=o.bulge||[()=>0,1],rb=typeof br==='function'?br:z=>br*(z/w)**pr,F=(u,y,z)=>[u-fb(abs(z))*ss(xf-(o.lf||1),xf,u)+bu(abs(z))*ss(xf-lu,xf,u)+rb(abs(z))*ss(xr+(o.lr||.8),xr,u),y,z];
   // real: the lines give true places along the car; the bow of nose and tail is taken out again here
   const lines=!o.real?o.lines:o.lines.map(([k,...l])=>{const on=(x,z)=>{let a=xr,b=xf;for(let i=0;i<26;i++){const m=(a+b)/2;if(F(m,0,z)[0]>x)b=m;else a=m}return(a+b)/2},e=p=>p[0]>=xf-1e-6||p[0]<=xr+1e-6,z=x=>track(l,2)(x)[1];return[typeof k==='number'?k:k.map(q=>e(q)?q:[on(q[0],z(q[0])),...q.slice(1)]),...l.map(p=>e(p)?p:[on(p[0],p[2]),...p.slice(1)]).filter((p,i,a)=>e(l[i])||(p[0]<xf-.03&&p[0]>xr+.03))]});
   return B.body=B.net({u:[xr,xf],sg:-1,frame:F,...o,lines},base)};

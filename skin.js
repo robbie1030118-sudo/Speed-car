@@ -11,7 +11,7 @@ function track(p,w=2){
  return u=>{u=clamp(u,t[0],t[n-1]);let i=0;while(i<n-2&&u>t[i+1])i++;const h=t[i+1]-t[i],s=(u-t[i])/h,s2=s*s,s3=s2*s,A=2*s3-3*s2+1,B=(s3-2*s2+s)*h,C=3*s2-2*s3,D=(s3-s2)*h;return S.map((q,k)=>A*p[i][k+1]+B*q[1][i]+C*p[i+1][k+1]+D*q[0][i+1])}}
 
 /* ---------- the net. lines = [[sharp, [u,a,b], ...], ...]: sharp = 0 round .. 1 crease, or [[u,sharp],...] along the way; u = place along the line.
-   frame(u,a,b) puts it into space. top = last line that can be seen from above, side = first one that can be seen from the side ---------- */
+   frame(u,a,b) puts it into space. top = last line that can be seen from above, side = first one that can be seen from the side (or side(u)) ---------- */
 let serial=0;
 function net(o,full,M,add){
  const n=o.lines.length,L=o.lines.map(l=>track(l.slice(1))),K=o.lines.map(l=>{const k=l[0];if(typeof k==='number')return()=>k;const f=track(k,1);return u=>clamp(f(u)[0],0,1)}),[ua,ub]=o.u,memo=new Map(),cuts=[],sg=o.sg||1;o.top??=n-1;o.side??=0;
@@ -28,11 +28,15 @@ function net(o,full,M,add){
  /* where a point of a drawing lies on the net. Drawings: t = from above (x,z), v = from the side (x,y), f = from the front or the back (z,y), n = on the net itself */
  const back=(x,z)=>{let lo=ua,hi=ub;for(let k=0;k<22;k++){const m=(lo+hi)/2;if(o.frame(m,0,z)[0]>x)hi=m;else lo=m}return(lo+hi)/2}; // place along the net for a place along the car
  const inv=(v,a,b)=>{if(v==='n')return[clamp(a,ua,ub),b];if(v==='f'){const u=clamp(abs(a),ua,ub);return[u,find(u,0,b,0,n-1)]}if(v==='t'){const u=back(a,abs(b));return[u,find(u,1,abs(b),0,o.top)]}
-  let u=clamp(a,ua,ub),s=0;for(let k=0;k<5;k++){s=find(u,0,b,o.side,n-1);const q=back(a,at(u,s)[2]);if(abs(q-u)<1e-5)break;u=q}return[u,find(u,0,b,o.side,n-1)]};
+  let u=clamp(a,ua,ub),s=0;const down=u=>find(u,0,b,typeof o.side==='number'?o.side:o.side(u),n-1);for(let k=0;k<5;k++){s=down(u);const q=back(a,at(u,s)[2]);if(abs(q-u)<1e-5)break;u=q}s=down(u);
+  // round noses: the steps above can run past the place, then it is closed in from both sides
+  if(a>ua&&a<ub&&abs(at(u,s)[0]-a)>.003){let lo=ua,hi=ub;for(let k=0;k<20;k++){const m=(lo+hi)/2;if(at(m,down(m))[0]>a)hi=m;else lo=m}u=(lo+hi)/2;s=down(u)}return[u,s]};
  const point=(v,a,b,c=0)=>{const[u,s]=inv(v,a,b);let p=at(u,s);if(c)p=plus(p,nor(u,s),c);if((v==='t'&&b<0)||(v==='f'&&a<0))p[2]=-p[2];return p};
  /* way across the net from its first line, in metres: with it pictures can lie on the net without a break (materials with userData.net = height of the picture in metres, both sides together) */
  const way=(u,s)=>{const c=sect(u),i=clamp(floor(s),0,n-2);let w=0;for(let j=0;j<i;j++)w+=hypot(c.P[j+1][0]-c.P[j][0],c.P[j+1][1]-c.P[j][1]);return w+hypot(val(c,i,s-i,0)-c.P[i][0],val(c,i,s-i,1)-c.P[i][1])};
- const S={o,at,nor,inv,point,way,lines:L,cuts,
+ /* [u,s] of the place on the net that lies nearest to a point in space; a = [u from, to, line from, to] */
+ const near=(p,[a,b,c,d]=[ua,ub,0,n-1])=>{let u=(a+b)/2,s=(c+d)/2,w=(b-a)/2,h=(d-c)/2,k=12;for(let r=0;r<9;r++){let m=1e9,x=u,y=s;for(let i=-k;i<=k;i++)for(let j=-k;j<=k;j++){const e=clamp(u+w*i/k,a,b),f=clamp(s+h*j/k,c,d),q=at(e,f),l=hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]);if(l<m){m=l;x=e;y=f}}u=x;s=y;w*=r?.4:.2;h*=r?.4:.2;k=2}return[u,s]};
+ const S={o,at,nor,inv,point,way,near,lines:L,cuts,
   /* a region: another material (m), sunk in by d, or a hole (m = null). r = radius of its corners, q = 1 or -1 for one side only */
   cut(v,p,m,c={}){if(c.fine&&!full)return S;let P=Shape.round(c.q===-1&&v!=='v'?p.map((x,i)=>i%2===(v==='t'?1:0)?-x:x):p,c.r??.012,full?4:1);const zi=v==='t'?1:v==='f'?0:-1;
    if(zi>=0){const o2=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];if(a[zi]>=0)o2.push(a);if(a[zi]>=0!==b[zi]>=0){const t=a[zi]/(a[zi]-b[zi]);o2.push([lerp(a[0],b[0],t),lerp(a[1],b[1],t)])}}P=o2}

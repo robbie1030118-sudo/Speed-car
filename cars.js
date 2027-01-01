@@ -199,9 +199,10 @@ const snap=(id,w,h,a=-.72)=>{show(id,a,w,h,1,0,String(id).startsWith('rig')?{fit
 let haloM;
 function halo(g){
  const P=g.attributes.position,I=g.index,n=I?I.count:P.count,m=.26;let z1=0,y0=9,y1=-9,x0=9;
- for(let i=0;i<P.count;i++){const y=P.getY(i);z1=Math.max(z1,Math.abs(P.getZ(i)));y0=Math.min(y0,y);y1=Math.max(y1,y);x0=Math.min(x0,P.getX(i))}
+ for(let i=0;i<P.count;i++)x0=Math.min(x0,P.getX(i));const far=i=>P.getX(i)>x0+.6; // lamps that stand further forward (the edge of a fin) would float in the wrong place
+ for(let i=0;i<P.count;i++){if(far(i))continue;const y=P.getY(i);z1=Math.max(z1,Math.abs(P.getZ(i)));y0=Math.min(y0,y);y1=Math.max(y1,y)}
  const a=z1+m,h=y1-y0+2*m,w=176,k=w/2/a,H=Math.round(h*k),c=document.createElement('canvas');c.width=w;c.height=H;const q=c.getContext('2d',{willReadFrequently:true});q.fillStyle=q.strokeStyle='#fff';q.lineWidth=.6;
- for(let i=0;i<n;i+=3){q.beginPath();for(let j=0;j<3;j++){const e=I?I.getX(i+j):i+j;q.lineTo((P.getZ(e)+a)*k,(y1+m-P.getY(e))*k)}q.closePath();q.fill();q.stroke()}
+ for(let i=0;i<n;i+=3){if(far(I?I.getX(i):i))continue;q.beginPath();for(let j=0;j<3;j++){const e=I?I.getX(i+j):i+j;q.lineTo((P.getZ(e)+a)*k,(y1+m-P.getY(e))*k)}q.closePath();q.fill();q.stroke()}
  const D=q.getImageData(0,0,w,H),S=Float32Array.from({length:w*H},(_,i)=>D.data[i*4+3]/255);
  const blur=(s,r)=>{for(let t=0;t<3;t++)for(const[d,e,L,N]of[[1,w,w,H],[w,1,H,w]]){const o=new Float32Array(s.length);for(let j=0;j<N;j++){let v=0;const b=j*e;for(let i=-r;i<L;i++){if(i+r<L)v+=s[b+(i+r)*d];if(i-r-1>=0)v-=s[b+(i-r-1)*d];if(i>=0)o[b+i*d]=v/(2*r+1)}}s=o}return s},top=s=>{let v=1e-6;for(const x of s)v=Math.max(v,x);return v};
  const A=blur(S,2),B=blur(S,8),ta=top(A),tb=top(B);for(let i=0;i<S.length;i++){const v=255*Math.min(1,.5*(A[i]/ta)**.7+.62*(B[i]/tb)**.75);D.data[i*4]=D.data[i*4+1]=D.data[i*4+2]=v;D.data[i*4+3]=255}q.putImageData(D,0,0);
