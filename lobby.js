@@ -129,7 +129,7 @@ function draw(head){
  b.replaceChildren();f.replaceChildren();v.draw(b,f);f.hidden=!f.childNodes.length;b.scrollTop=y;
  if(k&&document.activeElement===document.body){const n=document.querySelector(`#panel [data-k="${CSS.escape(k)}"]`)||$('back');n.focus({preventScroll:true});if(c&&n.type==='text')n.setSelectionRange(...c)}}
 function go(to,a={},keepFrom){
- if(!keepFrom&&at==='home')from=document.activeElement?.id||null;at=to;arg=a;const v=VIEW[to];
+ if(!keepFrom&&at==='home')from=document.activeElement?.id||null;at=to;arg=a;if(to==='mode')$('mode').style.setProperty('--hall',`url(img/hall-${api.TRACKS[api.G.track].id}.webp)`);const v=VIEW[to];
  $('home').hidden=to!=='home';$('mode').hidden=to!=='mode';$('panel').hidden=!v;$('tag').hidden=to!=='home';document.body.dataset.at=to;
  if(v){$('pT').textContent=v.title;$('panel').className=to;draw(true);focus()}else if(to==='mode')$('mFree').focus({preventScroll:true});else{top();if(from)$(from)?.focus({preventScroll:true})}
  api.look?.()}
@@ -141,7 +141,7 @@ function back(){ // one step back; false when there is none
 /* ---------- what the showroom shows ---------- */
 const AIM={w:{f:[-1.75,.86,0],yaw:2.45,fit:4.3,pitch:.2},r:{f:[1.3,.42,0],yaw:-.42,fit:3.3,pitch:.1},a:{yaw:-.5,fit:5.6,pitch:.15},j:{f:[-2,.6,0],yaw:2.15,fit:3.6,pitch:.15}};
 function scene(){
- const base={look:Cars.word(S.car,kit()),f:[0,.42,0],yaw:-.72,fit:6.1,pitch:.17,turn:true};
+ const base={look:Cars.word(S.car,kit()),hall:at==='rank'?drawn():api.G.track,f:[0,.42,0],yaw:-.72,fit:6.1,pitch:.085,turn:true};
  if(at==='event')return{...base,look:String(S.day.n<7?8:S.car)};
  if(at==='shop'&&(arg.tab||'car')==='car')return{...base,look:arg.pick===S.car?base.look:String(arg.pick??S.car)};
  if(at==='garage'&&arg.tab==='rig')return{...base,look:'rig'+S.rig,fit:14.2,y:1.9};

@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script src="../../three.min.js"></script><script src="../../parts.js"></script><script src="../../cars.js"></script><script src="../../circuits.js"></script><script src="tmp/world.js"></script>
+<script>
+/* takes wide pictures of a venue: the camera stands level, the picture is the plane z = -1 in front of it, from -tx to tx and from -tb to tt */
+let R,S,w,sun,cam=new THREE.PerspectiveCamera(60,1,.35,7000);
+async function setup(ti,o={}){const t0=performance.now();document.fonts.add(await new FontFace('Ink','url(tmp/brush.woff2)').load());R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true,alpha:false});R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+ w=await World.build(ti,R,{small:false,step(){}});S=new THREE.Scene();S.add(w.group,w.sky.dome);S.environment=w.sky.env;S.fog=new THREE.FogExp2(w.T.fog[0],w.T.fog[1]);
+ const h=w.T.hemi;S.add(new THREE.HemisphereLight(h[0],h[1],h[2]));sun=new THREE.DirectionalLight(w.T.sunC,w.T.sunI);if(!w.T.night){sun.castShadow=true;sun.shadow.mapSize.set(o.map||4096,o.map||4096);const c=sun.shadow.camera;c.left=c.bottom=-130;c.right=c.top=130;c.near=1;c.far=620;sun.shadow.bias=-.0004;sun.shadow.normalBias=.06}S.add(sun,sun.target);
+ w.tell('即時名次',Cars.LIST.slice(0,8).map((c,i)=>({name:c.name,col:Cars.hue(i),gap:i?'+'+(i*.7).toFixed(1):'1 圈'})));w.tick(3);return performance.now()-t0|0}
+/* at = [d,x,h], turn = degrees to the right of the driving direction. The sun's shadows lie round the point `reach` metres ahead */
+function shot(W,H,at,turn,{tx=.72,tt=.36,tb=.1,reach=95,x0=-tx,x1=tx,y0=-tb,y1=tt}={}){
+ R.setPixelRatio(1);if(R.domElement.width!==W||R.domElement.height!==H)R.setSize(W,H);
+ const p=World.at(...at),t=World.dir(at[0]),a=Math.atan2(t.z,t.x)+turn*Math.PI/180,n=.35;cam.position.set(...p);cam.up.set(0,1,0);cam.lookAt(p[0]+Math.cos(a),p[1],p[2]+Math.sin(a));cam.updateMatrixWorld();
+ cam.projectionMatrix.makePerspective(x0*n,x1*n,y1*n,y0*n,n,7000);cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+ w.sky.dome.position.copy(cam.position);w.cull(cam.position);const s=new THREE.Vector3(...w.T.sun).normalize(),f=new THREE.Vector3(p[0]+Math.cos(a)*reach,p[1],p[2]+Math.sin(a)*reach);sun.target.position.copy(f);sun.position.copy(f).addScaledVector(s,300);
+ window.before?.();R.render(S,cam);return[R.info.render.calls,R.info.render.triangles]}
+let DT,DS,DC,DM;
+/* depth of everything that is drawn, in metres, packed into three bytes: log2(1+z)/13 */
+function depth(W,H,...v){shot(W,H,...v);if(!DT||DT.width!==W){DT=new THREE.WebGLRenderTarget(W,H,{depthTexture:new THREE.DepthTexture(W,H,THREE.FloatType)});DM=new THREE.ShaderMaterial({depthTest:false,uniforms:{t:{value:DT.depthTexture}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 u;uniform sampler2D t;void main(){float d=texture2D(t,u).r,n=.35,f=7000.,z=n*f/(f-d*(f-n)),v=clamp(log2(1.+z)/13.,0.,.999999);vec3 e=fract(v*vec3(1.,255.,65025.));e-=e.yzz*vec3(1./255.,1./255.,0.);gl_FragColor=vec4(e,1.);}'});DS=new THREE.Scene();DS.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),DM));DC=new THREE.Camera()}
+ w.sky.dome.visible=false;R.setRenderTarget(DT);R.clear();R.render(S,cam);R.setRenderTarget(null);w.sky.dome.visible=true;const old=R.toneMapping;R.toneMapping=THREE.NoToneMapping;R.render(DS,DC);R.toneMapping=old}
+/* several views under each other */
+function sheet(W,H,list,cols=1){const c=document.createElement('canvas'),x=c.getContext('2d');c.width=W*cols;c.height=H*Math.ceil(list.length/cols);x.font='bold 18px sans-serif';list.forEach((v,i)=>{shot(W,H,...v);const X=(i%cols)*W,Y=Math.floor(i/cols)*H;x.drawImage(R.domElement,X,Y);x.fillStyle='#000a';x.fillRect(X,Y,34,24);x.fillStyle='#fff';x.fillText(String(i),X+10,Y+18)});return c.toDataURL('image/png')}
+</script>

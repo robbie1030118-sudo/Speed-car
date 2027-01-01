@@ -366,7 +366,7 @@ function rig(k){
 }
 
 /* ---------- studio: one WebGL renderer for the showroom and for the race ---------- */
-let R,scene,cam,envs={},key,fill,back,stage,cur,mirror;
+let R,scene,cam,envs={},key,fill,back,stage,cur,mirror,frame;
 const cache={};
 /* a look is a car and the parts on it, written as one word: '3' or '3|w2r1c5'. Looks also arrive from other players, so nothing in them is trusted */
 const word=(id,kit)=>{let t='';for(const k in Parts.count)if(kit?.[k])t+=k+kit[k];return t?id+'|'+t:String(id)};
@@ -389,8 +389,9 @@ function env(mood){
 }
 function init(el){
  try{R=new THREE.WebGLRenderer({canvas:el,antialias:true,alpha:true,powerPreference:'high-performance'})}catch{return false}
- R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(30,1,.5,60);
+ R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(30,1,.5,60);
  key=new THREE.DirectionalLight('#fff4e2',2.2);key.position.set(-3,6,4);fill=new THREE.DirectionalLight('#dfeaff',.9);fill.position.set(4,3,-5);back=new THREE.DirectionalLight('#ffffff',0);back.position.set(-8,2,1);scene.add(key,fill,back);
+ key.castShadow=true;key.shadow.autoUpdate=false;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.002;key.shadow.camera.near=1;key.shadow.camera.far=40;
  stage=new THREE.Group();const f=new THREE.Mesh(new THREE.CircleGeometry(14,64),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(512,512,g=>{const l=g.createRadialGradient(256,256,20,256,256,256);l.addColorStop(0,'rgba(74,79,86,.90)');l.addColorStop(.35,'rgba(44,48,53,.93)');l.addColorStop(1,'rgba(22,24,27,0)');g.fillStyle=l;g.fillRect(0,0,512,512)})}));
  f.rotation.x=-Math.PI/2;f.renderOrder=1;stage.add(f);stage.visible=false;scene.add(stage);return true;
 }
@@ -398,10 +399,12 @@ const hue=w=>{const{id:i,kit}=read(w),p=LIST[i].pal,k=Parts.COATS[kit.c];if(k)re
 const clear=()=>{if(cur)scene.remove(cur);if(mirror)scene.remove(mirror);cur=mirror=null};
 function show(id,a,w,h,dpr,ox=0,view={}){
  if(view.car!=null){const m=model(id);if(m.userData.car!==view.car){m.userData.car=view.car;m.userData.label(LIST[read(view.car).id].name,hue(view.car))}}
- if(cur!==model(id)||!mirror){clear();cur=model(id);scene.add(cur);mirror=cur.clone();mirror.scale.y=-1;scene.add(mirror);mirror.children.at(-1).visible=false}
- stage.visible=true;stage.scale.setScalar(String(id).startsWith('rig')?3:1);{const[fx,,fz]=view.f||[0,0,0],x=-(fx*Math.cos(a)+fz*Math.sin(a)),z=fx*Math.sin(a)-fz*Math.cos(a);cur.position.set(x,0,z);mirror.position.set(x,-.002,z)}cur.rotation.set(0,a,0);mirror.rotation.set(0,a,0);cur.userData.ramp?.(0);cur.userData.shadow.renderOrder=2;cur.userData.tail.emissiveIntensity=1.6;
- scene.environment=env('studio');key.intensity=1.5;fill.intensity=.9;back.intensity=0;
- const asp=w/h;cam.aspect=asp;cam.fov=26;const d=(view.fit||5.6)/2/Math.tan(13*Math.PI/180)/Math.min(asp*(view.use||1),1.7);{const y=view.f?Math.max(0,view.f[1]-.42):0;cam.position.set(0,y+d*Math.sin(view.pitch||.17),d*Math.cos(view.pitch||.17))}cam.near=1;cam.far=200;cam.up.set(0,1,0);cam.lookAt(0,view.f?view.f[1]:view.y||.42,0);cam.updateProjectionMatrix();cam.projectionMatrix.elements[8]-=ox;cam.projectionMatrix.elements[9]-=view.oy||0;
+ if(cur!==model(id)||!mirror){clear();cur=model(id);scene.add(cur);mirror=cur.clone();mirror.scale.y=-1;scene.add(mirror);mirror.children.at(-1).visible=false;cur.traverse(o=>{if(o.isMesh)o.castShadow=o!==cur.userData.shadow});mirror.traverse(o=>{o.castShadow=false})}
+ const big=String(id).startsWith('rig');stage.scale.setScalar(big?3:1);{const[fx,,fz]=view.f||[0,0,0],x=-(fx*Math.cos(a)+fz*Math.sin(a)),z=fx*Math.sin(a)-fz*Math.cos(a);cur.position.set(x,0,z);mirror.position.set(x,-.002,z)}cur.rotation.set(0,a,0);mirror.rotation.set(0,a,0);cur.userData.ramp?.(0);cur.userData.shadow.renderOrder=2;cur.userData.tail.emissiveIntensity=1.6;
+ const asp=w/h,half=view.hall?17:13;cam.aspect=asp;cam.fov=half*2;const d=(view.fit||5.6)/2/Math.tan(half*Math.PI/180)/Math.min(asp*(view.use||1),1.7);{const y=view.f?Math.max(0,view.f[1]-.42):0;cam.position.set(0,y+d*Math.sin(view.pitch||.17),d*Math.cos(view.pitch||.17))}cam.near=1;cam.far=200;cam.up.set(0,1,0);cam.lookAt(0,view.f?view.f[1]:view.y||.42,0);cam.updateProjectionMatrix();cam.projectionMatrix.elements[8]-=ox;cam.projectionMatrix.elements[9]-=view.oy||0;
+ const L=typeof Hall==='undefined'?null:view.hall?Hall.show(view.hall,R,scene,cam,view.quick):Hall.hide();stage.visible=!L?.full;scene.environment=L?L.env:env('studio');
+ for(const[l,c,i,p]of L?[[key,...L.key,L.sun],[fill,...L.fill,[-.6,.35,.7]],[back,...L.back,[-.8,.4,-.5]]]:[[key,'#fff4e2',1.5,[-3,6,4]],[fill,'#dfeaff',.9,[4,3,-5]],[back,'#ffffff',0,[-8,2,1]]]){l.color.set(c);l.intensity=i;l.position.set(...p).setLength(20)}
+ if(L){const s=big?9:3.6,c=key.shadow.camera;if(c.top!==s){c.left=c.bottom=-s;c.right=c.top=s;c.updateProjectionMatrix()}key.shadow.needsUpdate=(frame=!frame)||big}
  R.setPixelRatio(dpr);if(R.domElement.width!==Math.floor(w*dpr)||R.domElement.height!==Math.floor(h*dpr))R.setSize(w,h,false);R.render(scene,cam);
 }
 const snap=(id,w,h,a=-.72)=>{show(id,a,w,h,1,0,String(id).startsWith('rig')?{fit:13.4,pitch:.12,y:1.9}:{fit:5.3,use:1,pitch:.16});const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(R.domElement,0,0);return c};

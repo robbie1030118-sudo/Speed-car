@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>極速狂飆</title>
-<meta name="claude:search" content="A 3D arcade racing game in Traditional Chinese with race cars of original design. Lobby with avatar and battle record, seven-day rewards with a free car, shop for cars and nitro, garage for wings, wheels, engines, armour, thrusters and paint, friends list and 1-on-1 races. Free races and ranked races with stars on six 3D circuits, drifting, pit stops, container trucks. Keyboard or touch. 賽車遊戲, 好友對戰, 車庫改裝, 每日領獎, 排位賽.">
+<meta name="claude:search" content="A 3D arcade racing game in Traditional Chinese with race cars of original design. Lobby on the starting grid of the chosen circuit with crowd, pits and wet reflections, avatar and battle record, seven-day rewards with a free car, shop for cars and nitro, garage for wings, wheels, engines, armour, thrusters and paint, friends list and 1-on-1 races. Free races and ranked races with stars on six 3D circuits, drifting, pit stops, container trucks. Keyboard or touch. 賽車遊戲, 好友對戰, 車庫改裝, 每日領獎, 排位賽.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <style>
@@ -60,7 +60,7 @@ body:not(.room) #back0{display:none}
 #note{position:fixed;left:50%;top:22px;transform:translateX(-50%);background:var(--paper);color:var(--ink);font-weight:700;padding:12px 22px;z-index:9;max-width:calc(100vw - 32px);text-align:center}
 
 /* ---------- start: free race or ranked race, written with a brush ---------- */
-#mode{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:10px;padding:14px clamp(14px,4vw,64px) calc(22px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 60% 45%,#3c4046,#1b1d20 60%,#101214)}
+#mode{position:fixed;inset:0;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:10px;padding:14px clamp(14px,4vw,64px) calc(22px + env(safe-area-inset-bottom));background:linear-gradient(#0f1215d4,#0f1215ba 45%,#0f1215e6),var(--hall,none) 50% 35%/cover,#1b1d20}
 #mT{position:relative;margin:0;justify-self:center;width:min(820px,calc(100vw - 260px),92vh)}
 #mT img{display:block;width:100%;height:auto}#mT .seal{position:absolute;width:8.500%;right:-2%;bottom:3%;background:radial-gradient(#fff3df 60%,transparent 62%)}
 #mBack{position:fixed;left:16px;top:14px;z-index:1}
@@ -336,6 +336,7 @@ ol.list{list-style:none;margin:0;padding:0}
 <script src="art.js" charset="utf-8"></script>
 <script src="parts.js" charset="utf-8"></script>
 <script src="cars.js" charset="utf-8"></script>
+<script src="hall.js" charset="utf-8"></script>
 <script src="circuits.js" charset="utf-8"></script>
 <script src="world.js" charset="utf-8"></script>
 <script src="view.js" charset="utf-8"></script>

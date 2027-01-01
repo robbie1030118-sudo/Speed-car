@@ -419,7 +419,7 @@ function showroom(dt){
  if(drag===null&&(idle-=dt)<0){if(!q.turn)spin-=Math.sin(spin/2)*2*Math.min(1,dt*5);else if(!calm)spin+=dt*.22}
  if(!eye||eye.W!==W||eye.H!==H||calm)eye={...to,W,H};else{const k=1-Math.exp(-dt*6);for(const i in to)eye[i]+=(i==='yaw'?Math.atan2(Math.sin(to.yaw-eye.yaw),Math.cos(to.yaw-eye.yaw)):to[i]-eye[i])*k}
  enso.style.transform=`translate(${eye.x.toFixed(1)}px,${(eye.y-Math.min(a.h,W)*.04).toFixed(1)}px) translate(-50%,-50%)`;
- Cars.show(q.look,eye.yaw+spin,W,H,dpr,(eye.x-W/2)/(W/2),{fit:eye.fit,use:eye.use,pitch:eye.pitch,oy:-(eye.y-H/2)/(H/2),f:[eye.fx,eye.fy,eye.fz],...(q.look.startsWith('rig')?{car:Cars.word(S.car,S.kit[S.car])}:{})})}
+ Cars.show(q.look,eye.yaw+spin,W,H,dpr,(eye.x-W/2)/(W/2),{fit:eye.fit,use:eye.use,pitch:eye.pitch,oy:-(eye.y-H/2)/(H/2),f:[eye.fx,eye.fy,eye.fz],hall:TRACKS[q.hall]?.id,quick:calm,...(q.look.startsWith('rig')?{car:Cars.word(S.car,S.kit[S.car])}:{})})}
 
 /* ---------- boot ---------- */
 const SAVE=5; // version of the race state kept over a page update; older ones know nothing of bottles and parts
