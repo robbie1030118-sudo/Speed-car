@@ -63,8 +63,8 @@ function make(s,p,kit,H){
  B.shell=(o,base)=>{const[bf,pf,br,pr]=o.bow,w=o.w0||.95,fb=typeof bf==='function'?bf:z=>bf*(z/w)**pf,[bu,lu]=o.bulge||[()=>0,1],rb=typeof br==='function'?br:z=>br*(z/w)**pr,F=(u,y,z)=>[u-fb(abs(z))*ss(xf-(o.lf||1),xf,u)+bu(abs(z))*ss(xf-lu,xf,u)+rb(abs(z))*ss(xr+(o.lr||.8),xr,u),y,z];
   // real: the lines give true places along the car; the bow of nose and tail is taken out again here
   const lines=!o.real?o.lines:o.lines.map(([k,...l])=>{const on=(x,z)=>{let a=xr,b=xf;for(let i=0;i<26;i++){const m=(a+b)/2;if(F(m,0,z)[0]>x)b=m;else a=m}return(a+b)/2},e=p=>p[0]>=xf-1e-6||p[0]<=xr+1e-6,z=x=>track(l,2)(x)[1];return[typeof k==='number'?k:k.map(q=>e(q)?q:[on(q[0],z(q[0])),...q.slice(1)]),...l.map(p=>e(p)?p:[on(p[0],p[2]),...p.slice(1)]).filter((p,i,a)=>e(l[i])||(p[0]<xf-(o.tip??.03)&&p[0]>xr+.03))]});
-  return B.body=B.net({u:[xr,xf],sg:-1,frame:F,...o,lines},base)};
- B.cabin=(o,base)=>B.cab=B.net({sg:-1,frame:(u,y,z)=>[u,y,z],...o},base);
+  return B.body=B.net({u:[xr,xf],sg:-1,frame:F,fair:.003,...o,lines},base)};
+ B.cabin=(o,base)=>B.cab=B.net({sg:-1,frame:(u,y,z)=>[u,y,z],fair:.003,...o},base);
  /* one end of the car. lines run across: [across, up, how far out of the plane of the end] */
  B.face=(dir,o,base)=>{const ue=dir>0?xf:xr,N=B.body,pts=N.outline(ue),wz=max(...pts.map(q=>q[0])),bx=z=>N.o.frame(ue,0,z)[0],S=B.net({u:[0,wz],end:1,sg:dir,frame:(z,y,c)=>[bx(z)+dir*c,y,z],L:.05,Ls:.03,rough:dir<0?1.7:0,...o},base);S.keep={id:-1,keep:true,m:null,n:pts.map(([z,y])=>S.inv('f',z,y))};S.dir=dir;S.w=wz;S.x=bx;
   // the step between the shell and the face
@@ -110,7 +110,7 @@ function make(s,p,kit,H){
  s.build(B,A,p,M);
  // black inside, so that nothing looks hollow
  const box=(x0,x1,y0,y1,w)=>A.box((x0+x1)/2,(y0+y1)/2,0,x1-x0,y1-y0,w,M.black);if(s.inner!==0){box(xb+.42,xa-.42,.1,.42,1.3);box(xa-.5,xf-.5,.12,.34,.9);box(xr+.35,xb+.5,.14,.5,.9)}A.floor([xa-.42,-.9,xa-.42,.9,xb+.42,.9,xb+.42,-.9],.07,.02,M.black);
- for(const x of[xa,xb])B.sides(q=>{const r=s.wheel+.055,low=g=>{const p=g.attributes.position,y=.1-s.wheel;for(let i=0;i<p.count;i++)if(p.getY(i)<y)p.setY(i,y);return g},l=mesh(low(new THREE.CylinderGeometry(r,r,.34,full?40:14,1,true).rotateX(PI/2)),M.well);l.position.set(x,s.wheel,q*(W(x)-.2));G.add(l);const d=mesh(low(new THREE.CircleGeometry(r,full?40:14)),M.hole);d.position.set(x,s.wheel,q*(W(x)-.36));if(q<0)d.rotation.y=PI;G.add(d)});
+ for(const x of[xa,xb])B.sides(q=>{const r=s.wheel+.055,low=g=>{const p=g.attributes.position,y=.1-s.wheel;for(let i=0;i<p.count;i++)if(p.getY(i)<y)p.setY(i,y);return g},fit=g=>{const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getZ(i)*q>.1){const b=B.body.point('v',x+p.getX(i),max(.14,s.wheel+p.getY(i)));p.setZ(i,q*(min(W(x)-.03,b[2]-.02)-W(x)+.2))}return g},l=mesh(fit(low(new THREE.CylinderGeometry(r,r,.34,full?40:14,1,true).rotateX(PI/2))),M.well);l.position.set(x,s.wheel,q*(W(x)-.2));G.add(l);const d=mesh(low(new THREE.CircleGeometry(r,full?40:14)),M.hole);d.position.set(x,s.wheel,q*(W(x)-.36));if(q<0)d.rotation.y=PI;G.add(d)});
  for(const[S,base]of nets)S.build(S.base||base);
  const ex=Parts.fit(A,p,s,kit),shadow=H.shade(G);Object.assign(G.userData,{tail:red,shadow,ex});return G}
 return{make,wheel,project};

@@ -8,13 +8,32 @@ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],plus=(a,b,k=1)=>[a[0]+b[0]*k,a[
 /* curve through [place, value, value, 1 if it may bend sharply there] */
 function track(p,w=2){
  p=[...p].sort((a,b)=>a[0]-b[0]);const n=p.length,t=p.map(q=>q[0]);if(n===1)return()=>p[0].slice(1,1+w);const X=new Set(),S=[];p.forEach((q,i)=>{if(q[w+1])X.add(i)});for(let k=1;k<=w;k++)S.push(Shape.slopes(p.map(q=>q[k]),t,X));
- return u=>{u=clamp(u,t[0],t[n-1]);let i=0;while(i<n-2&&u>t[i+1])i++;const h=t[i+1]-t[i],s=(u-t[i])/h,s2=s*s,s3=s2*s,A=2*s3-3*s2+1,B=(s3-2*s2+s)*h,C=3*s2-2*s3,D=(s3-s2)*h;return S.map((q,k)=>A*p[i][k+1]+B*q[1][i]+C*p[i+1][k+1]+D*q[0][i+1])}}
+ return u=>{u=clamp(u,t[0],t[n-1]);let i=0,e=n-2;while(i<e){const m=(i+e)>>1;if(u>t[m+1])i=m+1;else e=m}const h=t[i+1]-t[i],s=(u-t[i])/h,s2=s*s,s3=s2*s,A=2*s3-3*s2+1,B=(s3-2*s2+s)*h,C=3*s2-2*s3,D=(s3-s2)*h;return S.map((q,k)=>A*p[i][k+1]+B*q[1][i]+C*p[i+1][k+1]+D*q[0][i+1])}}
+
+/* takes the small waves out of a net: every point of the lines may move by a few millimetres (o.fair) until the surface bends evenly along and across. Ends, creases and marked corners stay */
+function fair(o,L,K,lines){
+ const n=L.length,[ua,ub]=o.u,fix=[...new Set([ua,ub,...lines.flatMap(l=>l.slice(1).filter(q=>q[3]).map(q=>q[0]))])].sort((a,b)=>a-b).filter((u,i,a)=>!i||u-a[i-1]>.004||u===ub),us=[ua];
+ for(let i=1;i<fix.length;i++){const a=fix[i-1],b=fix[i],c=(a+b)/2;let u=a;const go=[];while(u<b-1e-9){go.push(u);u+=clamp(.012+.1*(min(u-ua,ub-u)-.35),.012,.045)}const k=(b-a)/(u-a);for(const v of go.slice(1))us.push(a+(v-a)*k);us.push(b)}
+ const m=us.length,Y=L.map(f=>us.map(u=>f(u))),Y0=Y.map(l=>l.map(q=>[...q])),hard=lines.map(l=>new Set(l.slice(1).filter(q=>q[3]).map(q=>us.reduce((b,u,j)=>abs(u-q[0])<abs(us[b]-q[0])?j:b,0))));
+ // value that a point would have on an even curve through its neighbours: their weights
+ const even=(t,c)=>{const w=t.map((a,k)=>t.reduce((q,b,j)=>j===k?q:q/(a-b),1));return w.map((v,k)=>k===c?0:-v/w[c])};
+ const T=Y.map((l,i)=>l.map((q,j)=>{const u=us[j],g=lines[i].slice(1).map(a=>a[0]),d=a=>a?hypot(a[j][0]-q[0],a[j][1]-q[1]):1;let k=o.fair*ss(0,.04,min(u-ua,ub-u));for(const h of hard[i])k*=ss(0,.06,abs(us[h]-u));return min(k,.15*d(Y[i-1]),.15*d(Y[i+1]))}));
+ const A=Y.map((l,i)=>l.map(()=>null)); // neighbours across
+ for(let j=1;j<m-1;j++){const t=[0],c=K.map(f=>f(us[j])>.3);for(let i=1;i<n;i++)t.push(t[i-1]+max(1e-4,hypot(Y[i][j][0]-Y[i-1][j][0],Y[i][j][1]-Y[i-1][j][1])**.75));
+  for(let i=0;i<n-1;i++){if(c[i])continue;let a=i,b=i;while(a>0&&!c[a])a--;while(b<n-1&&!c[b])b++;if(!a&&o.mirror&&!c[0])a=-2;const I=i-2>=a&&i+2<=b?[-2,-1,0,1,2]:i-1>=a&&i+2<=b?[-1,0,1,2]:i-2>=a&&i+1<=b?[-2,-1,0,1]:null;if(I){const id=I.map(k=>i+k);A[i][j]=[id,even(id.map(k=>k<0?-t[-k]:t[k]),I.indexOf(0))]}}}
+ for(const st of[4,2,1,4,2,1]){
+  const U=us.map((u,j)=>{if(!j||j===m-1)return null;const I=j-2*st>=0&&j+2*st<m?[-2*st,-st,0,st,2*st]:st>1?null:j+2<m?[-1,0,1,2]:[-2,-1,0,1];return I&&[I.map(k=>j+k),even(I.map(k=>us[j+k]),I.indexOf(0))]});
+  for(let r=0;r<20;r++)for(let i=0;i<n;i++)for(let j=1;j<m-1;j++){const q=T[i][j];if(q<1e-5)continue;let w=0,a=0,b=0;const e=U[j],f=A[i][j];
+   if(e){let ok=1;for(const h of hard[i])if(h>e[0][0]&&h<e[0].at(-1))ok=0;if(ok){e[0].forEach((k,x)=>{a+=Y[i][k][0]*e[1][x];b+=Y[i][k][1]*e[1][x]});w++}}
+   if(f){f[0].forEach((k,x)=>{const g=Y[abs(k)][j];a+=g[0]*f[1][x];b+=(k<0?-g[1]:g[1])*f[1][x]});w++}
+   if(!w)continue;const p=Y[i][j],z=Y0[i][j];let dy=p[0]+.9*(a/w-p[0])-z[0],dz=i||!o.mirror?p[1]+.9*(b/w-p[1])-z[1]:0;const l=hypot(dy,dz);if(l>q){dy*=q/l;dz*=q/l}p[0]=z[0]+dy;p[1]=z[1]+dz}}
+ return Y.map((l,i)=>track(l.map((q,j)=>[us[j],q[0],q[1],hard[i].has(j)?1:0])))}
 
 /* ---------- the net. lines = [[sharp, [u,a,b], ...], ...]: sharp = 0 round .. 1 crease, or [[u,sharp],...] along the way; u = place along the line.
    frame(u,a,b) puts it into space. top = last line that can be seen from above, side = first one that can be seen from the side (or side(u)) ---------- */
 let serial=0;
 function net(o,full,M,add){
- const n=o.lines.length,L=o.lines.map(l=>track(l.slice(1))),K=o.lines.map(l=>{const k=l[0];if(typeof k==='number')return()=>k;const f=track(k,1);return u=>clamp(f(u)[0],0,1)}),[ua,ub]=o.u,memo=new Map(),cuts=[],sg=o.sg||1;o.top??=n-1;o.side??=0;
+ const n=o.lines.length;let L=o.lines.map(l=>track(l.slice(1)));const K=o.lines.map(l=>{const k=l[0];if(typeof k==='number')return()=>k;const f=track(k,1);return u=>clamp(f(u)[0],0,1)}),[ua,ub]=o.u,memo=new Map(),cuts=[],sg=o.sg||1;o.top??=n-1;o.side??=0;if(full&&o.fair)L=fair(o,L,K,o.lines);
  const sect=u=>{const key=R(u*2e6);let c=memo.get(key);if(c)return c;if(memo.size>5000)memo.clear();const P=L.map(f=>f(u)),t=[0],l=[],r=[];for(let i=1;i<n;i++)t.push(t[i-1]+max(1e-4,hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])**.75));
   for(let i=0;i<n;i++){const k=clamp(K[i](u),0,1),A=[],B=[];for(let v=0;v<2;v++){const d=j=>(P[j+1][v]-P[j][v])/(t[j+1]-t[j]);if(i===0){const m=d(0)*(v===0&&o.mirror?k:1);A.push(m);B.push(m)}else if(i===n-1){const m=n>2?1.5*d(n-2)-.5*r[n-2][v]:d(n-2);A.push(m);B.push(m)}
     else{const p=d(i-1),q=d(i),h=t[i]-t[i-1],g=t[i+1]-t[i];let m=(p*g+q*h)/(h+g);if(p*q<0){const x=min(abs(p),abs(q))/max(abs(p),abs(q));m*=1-.5*min(1,x*5)}A.push(lerp(m,p,k));B.push(lerp(m,q,k))}}l.push(A);r.push(B)}
