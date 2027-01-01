@@ -65,9 +65,9 @@ function net(o,full,M,add){
   ring(v,a,b,r,m,c={}){const p=[],k=c.k||(full?44:20);for(let i=0;i<k;i++)p.push(a+r*cos(i/k*2*PI),b+r*(c.e||1)*sin(i/k*2*PI));return S.cut(v,p,m,{...c,r:0})},
   /* tools for a drawing: the same names as for the tails */
   tool(v){const map=(a,b,c=0)=>point(v,a,b,c),sym=(a,b,c)=>{const p=map(a,b,c);p[2]=-p[2];return p},T={map,
-   one:(p,c0,c1,m,k={},f=map)=>add(Shape.plate(Shape.round(p,k.r??.006,full?3:1),c0,c1,{map:f,L:full?k.L??.08:.17,bevel:full?k.b??.002:0,holes:(k.holes||[]).map(h=>Shape.round(h,k.r??.006,full?3:1))}),m),
+   one:(p,c0,c1,m,k={},f=map)=>add(Shape.plate(Shape.round(p,k.r??.006,full?3:1),c0,c1,{map:f,L:full?k.L??.08:k.R??.17,bevel:full?k.b??.002:0,holes:(k.holes||[]).map(h=>Shape.round(h,k.r??.006,full?3:1))}),m),
    put:(p,c0,c1,m,k={})=>{if(k.fine&&!full)return;T.one(p,c0,c1,m,k);T.one(p,c0,c1,m,k,sym)},
-   line:(p,w,k={})=>{const e=Shape.strip(p,w,...(k.t||[1,1])),c=k.c??.004;for(const f of k.one?[map]:[map,sym]){if(k.bed)T.one(Shape.grow(e,k.bed),c-.02,c-.003,k.bm||M.gloss,{r:.004,b:.001,L:k.L},f);T.one(e,c-.006,c+.002,k.m,{r:k.r??.002,b:.0008,L:k.L??.06},f)}},
+   line:(p,w,k={})=>{const e=Shape.strip(p,w,...(k.t||[1,1])),c=k.c??.004;for(const f of k.one?[map]:[map,sym]){if(k.bed)T.one(Shape.grow(e,k.bed),c-.02,c-.003,k.bm||M.gloss,{r:.004,b:.001,L:k.L,R:k.R},f);T.one(e,c-.006,c+.002,k.m,{r:k.r??.002,b:.0008,L:k.L??.06,R:k.R},f)}},
    mesh:(p,c=-.02,k={})=>{for(const f of k.one?[map]:[map,sym])add(Shape.sheet(Shape.round(p,k.r??.012,full?3:1),{map:(a,b)=>f(a,b,c),L:full?.1:.2,uv:(a,b)=>[a/(k.s||.021),b/(k.s||.021)/1.734]}),full?M.mesh:M.carbon)}};return T},
   /* everything is cut and becomes geometry. base = material of the rest */
   build(base){
