@@ -17,7 +17,7 @@ function net(o,full,M,add){
  const n=o.lines.length,L=o.lines.map(l=>track(l.slice(1))),K=o.lines.map(l=>{const k=l[0];if(typeof k==='number')return()=>k;const f=track(k,1);return u=>clamp(f(u)[0],0,1)}),[ua,ub]=o.u,memo=new Map(),cuts=[],sg=o.sg||1;o.top??=n-1;o.side??=0;
  const sect=u=>{const key=R(u*2e6);let c=memo.get(key);if(c)return c;if(memo.size>5000)memo.clear();const P=L.map(f=>f(u)),t=[0],l=[],r=[];for(let i=1;i<n;i++)t.push(t[i-1]+max(1e-4,hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1])**.75));
   for(let i=0;i<n;i++){const k=clamp(K[i](u),0,1),A=[],B=[];for(let v=0;v<2;v++){const d=j=>(P[j+1][v]-P[j][v])/(t[j+1]-t[j]);if(i===0){const m=d(0)*(v===0&&o.mirror?k:1);A.push(m);B.push(m)}else if(i===n-1){const m=n>2?1.5*d(n-2)-.5*r[n-2][v]:d(n-2);A.push(m);B.push(m)}
-    else{const p=d(i-1),q=d(i),h=t[i]-t[i-1],g=t[i+1]-t[i];let m=(p*g+q*h)/(h+g);if(p*q<=0)m*=.5;A.push(lerp(m,p,k));B.push(lerp(m,q,k))}}l.push(A);r.push(B)}
+    else{const p=d(i-1),q=d(i),h=t[i]-t[i-1],g=t[i+1]-t[i];let m=(p*g+q*h)/(h+g);if(p*q<0){const x=min(abs(p),abs(q))/max(abs(p),abs(q));m*=1-.5*min(1,x*5)}A.push(lerp(m,p,k));B.push(lerp(m,q,k))}}l.push(A);r.push(B)}
   memo.set(key,c={P,t,l,r});return c};
  const val=(c,i,t,v)=>{const h=c.t[i+1]-c.t[i],t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*c.P[i][v]+(t3-2*t2+t)*h*c.r[i][v]+(3*t2-2*t3)*c.P[i+1][v]+(t3-t2)*h*c.l[i+1][v]};
  const at2=(u,i,t)=>{const c=sect(u);return o.frame(u,val(c,i,t,0),val(c,i,t,1))},at=(u,s)=>{const i=clamp(floor(s),0,n-2);return at2(u,i,s-i)};
@@ -62,7 +62,7 @@ function net(o,full,M,add){
  const shift=(r,u,s)=>r.dir?[r.dir[0]*r.d,r.dir[1]*r.d,r.dir[2]*r.d]:(m=>[-m[0]*r.d,-m[1]*r.d,-m[2]*r.d])(nor(u,s));
  /* wall around a region that lies deeper or higher, and a bead along its edge */
  const edge=(r,k)=>{const a=[],b=[],ok=[],no=[],N=r.n.length;let up=[0,0,0];for(const[u,s]of r.n){const p=at(u,s),m=nor(u,s),d=r.d?shift(r,u,s):[0,0,0],f=r.from?plus(p,m,-r.from):p;no.push((o.end&&u>ub-1e-4)||!!r.skip?.(p));ok.push((!o.mirror||abs(p[2])>1e-4)&&s<n-1-1e-4&&!no.at(-1));up=plus(up,m);const e=plus(p,d);a.push([f[0],f[1],f[2]*k]);b.push([e[0],e[1],e[2]*k])}
-  if(r.d&&r.wall!==0){const p=[];for(let i=0;i<N;i++){const j=(i+1)%N;if(!ok[i]&&!ok[j])continue;p.push(...a[i],...a[j],...b[j],...a[i],...b[j],...b[i])}if(p.length)add(Shape.soft(Shape.geo(p)),r.wall||M.dark);
+  if(r.d&&r.wall!==0){const p=[];for(let i=0;i<N;i++){const j=(i+1)%N;if(!ok[i]&&!ok[j])continue;p.push(...a[i],...a[j],...b[j],...a[i],...b[j],...b[i])}if(p.length){const w=r.wall||M.dark;add(Shape.soft(Shape.geo(p)),w);if(w.side!==2){const q=[];for(let i=0;i<p.length;i+=9)q.push(...p.slice(i,i+3),...p.slice(i+6,i+9),...p.slice(i+3,i+6));add(Shape.soft(Shape.geo(q)),w)}}
    if(!r.m&&r.cap!==0){const q=[],f=r.n.map(v=>new THREE.Vector2(v[0],v[1]));for(const t of THREE.ShapeUtils.triangulateShape(f,[])){const[x,y,z]=t.map(i=>b[i]);q.push(...x,...y,...z,...x,...z,...y)}if(q.length)add(Shape.soft(Shape.geo(q)),M.hole)}} // the end of a duct is closed
   if(r.rim&&full){const open=ok.indexOf(false),P=[];if(open<0)P.push(...a);else{let i=open;while(!ok[i%N]&&i<open+N)i++;for(let c=0;c<N&&ok[(i+c)%N];c++)P.push(a[(i+c)%N]);const e=(i-1+N)%N,f=(i+P.length)%N;if(!no[e])P.unshift(a[e]);if(!no[f])P.push(a[f])}if(P.length>2)add(Shape.bead(P,r.rim,{closed:open<0,up:unit([up[0],up[1],up[2]*k])||[0,1,0]}),r.lip||M.gloss)}};
  /* cuts the regions into the cells of the net. Every cell stays convex and keeps to one strip between two lines, so creases survive */
