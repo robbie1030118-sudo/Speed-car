@@ -1,4 +1,4 @@
-/* 3D cars, traffic and container trucks, built from curves. Metres; +x is the nose, y is up, z is across.
+/* 3D cars and container trucks, built from curves. Metres; +x is the nose, y is up, z is across.
    Every design and name here is original: no badges, no real teams, no sponsors. */
 const Cars=(()=>{
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -290,27 +290,6 @@ function gtParts(A,p,t,o){
  const rod=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,.34),M.black);rod.position.set(-.3,1.34,.1);A.add(rod);
 }
 
-/* ---------- traffic ---------- */
-const TAXI={name:'taxi',pal:{a:'#f2b600',b:'#f2b600',rim:'#9da2a7',rough:.35,metal:.05},ex:[],spec:{
- ends:[2.25,-2.25],axles:[1.35,-1.35],wheel:.32,tyre:[.2,.2],spokes:8,round:.1,tuck:.06,bow:[.25,.14],valley:[.6,.95],cn:8,in:.62,gap:.04,poke:.03,
- deck:[[2.25,.66],[1.9,.8],[1,.93],[0,.97],[-1.4,1.02],[-2.25,.98]],fender:[[2.25,.64],[1.8,.8],[1.2,.88],[0,.93],[-1.4,.98],[-2.25,.94]],
- width:[[2.25,.8],[1.8,.88],[0,.9],[-1.8,.89],[-2.25,.82]],roof:[[1.15,.9],[.7,1.18],[.25,1.42],[-.3,1.47],[-.9,1.42],[-1.35,1.2],[-1.75,1]],cabin:[[1.15,.78],[0,.78],[-1,.76],[-1.75,.74]],
- sill:[[2.25,.22],[1.8,.18],[-1.8,.18],[-2.25,.26]],
- frontArt(g,p){g.fillStyle=p.a;g.fillRect(-1,0,2,1);g.fillStyle='#111';g.fillRect(-.45,.3,.9,.2)},
- rearArt(g,p){g.fillStyle=p.a;g.fillRect(-1,0,2,1.2);g.fillStyle='#15181b';g.fillRect(-.82,.2,1.64,.16);g.fillStyle='#eef0f0';g.fillRect(-.24,.56,.48,.16);g.fillStyle='#22262a';g.fillRect(-.16,.61,.32,.06)},
- parts(A,p,t){A.screen(1.08,.34,.92,.84,M.glass);A.screen(-1.66,-1.0,.86,.82,M.glass);A.both(q=>{A.cab4([.72,.12,-.16,.12,-.16,.84,.2,.84],q,M.glass);A.cab4([-.24,.12,-1.25,.12,-1,.84,-.24,.84],q,M.glass);A.tail([q*.5,.74,q*.8,.74,q*.8,.88,q*.5,.88],-2.25,t);A.top4([2.15,q*.5,1.9,q*.5,1.84,q*.82,2.06,q*.78],M.head,.01)});
-  A.box(-.2,1.53,0,.16,.11,.42,new THREE.MeshStandardMaterial({color:'#fff6c8',emissive:'#ffe9a0',emissiveIntensity:.5}));A.mirror(.7,1.02,.98,M.black)}}};
-const VAN={...TAXI,name:'sedan',pal:{a:'#c9d1d6',b:'#c9d1d6',rim:'#9da2a7',rough:.3,metal:.6},spec:{...TAXI.spec,parts(A,p,t){const b=A.box;A.box=(x,y,...r)=>y>1.5?null:b(x,y,...r);TAXI.spec.parts(A,p,t)}}};
-function truck(){
- mats();const G=new THREE.Group(),P=(c,r=.45,m=.1)=>new THREE.MeshPhysicalMaterial({color:c,roughness:r,metalness:m,clearcoat:.5}),B=(x,y,z,l,h,w,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(l,h,w),m);b.position.set(x,y,z);G.add(b)};
- const t=new THREE.MeshStandardMaterial({color:'#3a0204',emissive:'#ff1608',emissiveIntensity:1.1}),blue=P('#2572ab'),al=P('#c9ced2',.35,.8);
- B(-.7,1.72,0,3.9,2.2,2.1,blue);B(1.95,1.25,0,1.2,1.7,2,P('#eef1f2'));B(0,.5,0,4.8,.16,1.3,M.black);
- for(const q of[-1,1]){B(-2.67,1.74,q*.51,.03,2.04,.98,P('#3283bd'));for(const z of[.25,.75])B(-2.7,1.74,q*z,.03,2,.025,al);B(-2.69,1.4,q*.5,.04,.05,.5,al);B(-2.68,.66,q*.88,.04,.12,.24,t);B(-2.68,1.72,q*1.03,.05,2.14,.05,al)}
- B(-2.68,2.8,0,.05,.05,2.1,al);B(-2.7,.48,0,.06,.1,1.9,al);B(-2.71,.66,0,.03,.14,.42,P('#eef0f0'));B(2.56,1.55,0,.02,.7,1.8,M.glass);
- for(const x of[1.7,-1.6])for(const q of[-1,1])wheel(G,x,q,1.02,.42,.3,{spokes:8},{rim:'#9da2a7'});
- const sh=new THREE.Mesh(new THREE.PlaneGeometry(6.4,3.5),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,map:canvas(256,128,g=>{g.filter='blur(9px)';g.fillStyle='rgba(0,0,0,.9)';g.fillRect(34,24,188,80)})}));sh.rotation.x=-Math.PI/2;sh.position.y=.004;G.add(sh);Object.assign(G.userData,{tail:t,shadow:sh});return G;
-}
-
 /* ---------- container trucks: one truck, one car. The box is hollow and its tail door is the ramp ---------- */
 const TL=9.6,RAMP=5; // length of the box; of the tail door once it is folded out
 const RIGS=[{name:'銀翼貨櫃車',note:'流線車頭，黑色貨櫃，一台載一台車',cab:'#b9bec3',box:'#15181b'},{name:'赤馳貨櫃車',note:'高頂車頭，全紅貨櫃，一台載一台車',cab:'#b80d1c',box:'#b80d1c'}];
@@ -411,7 +390,7 @@ function bake(root,skip=()=>false){ // -> [{geometry, material}], in root space
 const baked={};
 /* a car for the track: body, four wheels that turn (the front pair steers), brake light */
 function race(id){
- const b=baked[id]??=(()=>{Q=.34;const T=id==='taxi'?TAXI:id==='sedan'?VAN:LIST[id],m=id==='truck'?truck():makeBody(T.spec,T.pal);Q=1;const u=m.userData;u.tail.userData.keep=true;const wheels=u.wheels.map(g=>{const o=g.parent;return{x:o.position.x,y:o.position.y,z:o.position.z,flip:o.rotation.y,R:g.userData.R,g:bake(g)[0].g}});
+ const b=baked[id]??=(()=>{Q=.34;const T=LIST[id],m=makeBody(T.spec,T.pal);Q=1;const u=m.userData;u.tail.userData.keep=true;const wheels=u.wheels.map(g=>{const o=g.parent;return{x:o.position.x,y:o.position.y,z:o.position.z,flip:o.rotation.y,R:g.userData.R,g:bake(g)[0].g}});
   // glowing parts have no map: give them their own mesh so that braking can change them
   const parts=bake(m,o=>o===u.shadow||u.wheels.includes(o)||o.material===u.tail),tails=bake(m,o=>o===u.shadow||u.wheels.includes(o)||(o.isMesh&&o.material!==u.tail));m.traverse(o=>{if(o.isMesh&&o!==u.shadow)o.geometry.dispose()});
   return{parts,tail:tails[0]?.g,tm:u.tail,wheels,sh:u.shadow}})();
@@ -419,7 +398,7 @@ function race(id){
  for(const q of b.parts)mk(q.g,q.m);const tail=new THREE.MeshStandardMaterial({color:'#2a0204',emissive:'#ff120a',roughness:.3,toneMapped:false});if(b.tail)mk(b.tail,tail).castShadow=false;
  const wheels=b.wheels.map(w=>{const st=new THREE.Group(),f=new THREE.Group(),q=mk(w.g,trim(),f);st.position.set(w.x,w.y,w.z);f.rotation.y=w.flip;st.add(f);G.add(st);return{st,m:q,R:w.R,q:w.flip?-1:1,front:w.x>0}});
  const sh=new THREE.Mesh(b.sh.geometry,b.sh.material);sh.rotation.copy(b.sh.rotation);sh.position.y=.02;sh.renderOrder=1;G.add(sh);
- return{g:G,body,wheels,tail,shadow:sh,ex:LIST[id]?.ex||[]}}
+ return{g:G,body,wheels,tail,shadow:sh,ex:LIST[id].ex||[]}}
 /* a container truck for the track: the shell is baked once per type, only the lettering is its own */
 function haul(k,name,hue,res=.8){
  const b=baked['rig'+k]??=(()=>{Q=.4;const r=rig(k),u=r.userData;Q=1;u.tail.userData.keep=true;u.ramp(0);const parts=bake(r,o=>o===u.shadow||o===u.door||u.wheels.includes(o)||o.material===u.tail),tail=bake(r,o=>o===u.shadow||o===u.door||u.wheels.includes(o)||(o.isMesh&&o.material!==u.tail))[0].g;
