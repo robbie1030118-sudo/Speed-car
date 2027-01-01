@@ -19,7 +19,7 @@ function mats(){
  if(M.carbon)return;
  const P=(c,r,m,o)=>new THREE.MeshPhysicalMaterial({color:c,roughness:r,metalness:m,...o});
  M.carbon=P('#16191c',.55,0,{envMapIntensity:.55,specularIntensity:.6});M.black=P('#07080a',.85,0);M.hole=new THREE.MeshBasicMaterial({color:'#030405'});
- M.glass=P('#04070a',.04,.1,{envMapIntensity:.5});M.rubber=P('#17181a',.82,0);M.rim=P('#22252a',.3,.85);M.steel=P('#b4b9be',.28,1);M.disc=P('#6d7176',.4,.9);M.chrome=P('#e4e8ec',.12,1);
+ M.glass=P('#04070a',.04,.1,{envMapIntensity:.5});M.rubber=P('#17181a',.82,0);M.tread=P('#303234',.95,0);M.soot=P('#1c1d20',.7,.4,{side:2,envMapIntensity:.5});M.rim=P('#22252a',.3,.85);M.steel=P('#b4b9be',.28,1);M.disc=P('#6d7176',.4,.9);M.chrome=P('#e4e8ec',.12,1);
  M.head=new THREE.MeshStandardMaterial({color:'#fff',emissive:'#e8f4ff',emissiveIntensity:2.2});
  M.gloss=P('#0a0b0d',.16,.1,{clearcoat:1,clearcoatRoughness:.04,envMapIntensity:.8});M.lens=P('#3a0207',.12,.1,{clearcoat:1,envMapIntensity:.9});M.gun=P('#4a4f55',.34,.9,{side:2});M.ti=P('#7f8aa6',.24,1,{side:2});M.gold=P('#b98a3c',.3,.95);M.inner=P('#0d0e10',.7,.2,{side:2});M.dark=P('#050607',.9,0,{side:2,envMapIntensity:.35});
  M.led=new THREE.MeshStandardMaterial({color:'#fff',emissive:'#f2f8ff',emissiveIntensity:2.6,toneMapped:false});M.amber=new THREE.MeshStandardMaterial({color:'#3a1d00',emissive:'#ff8a14',emissiveIntensity:1.3});M.well=Object.assign(new THREE.MeshBasicMaterial({color:'#030405'}),{side:THREE.BackSide});
@@ -75,16 +75,16 @@ function face(A,map,o){const{dir,red:tail,full}=o;
  const T={...o,map,
    add:(g,m)=>A.add(new THREE.Mesh(g,m)),
    // plate in the plane of the face, from c0 to c1 outwards
-   one:(p,c0,c1,m,o={})=>T.add(Shape.plate(Shape.round(p,o.r??.008,full?3:1),c0,c1,{map,L:full?o.L??.1:.17,bevel:full?o.b??.003:0,holes:(o.holes||[]).map(h=>Shape.round(h,o.r??.008,full?3:1))}),m),
+   one:(p,c0,c1,m,o={})=>T.add(Shape.plate(Shape.round(p,o.r??.008,full?3:1),c0,c1,{map,L:full?o.L??.1:T.Lr||.17,bevel:full?o.b??.003:0,holes:(o.holes||[]).map(h=>Shape.round(h,o.r??.008,full?3:1))}),m),
    put:(p,c0,c1,m,o={})=>{T.one(p,c0,c1,m,o);T.one(Shape.flip(p),c0,c1,m,{...o,holes:o.holes?.map(Shape.flip)})},
    // wire mesh inside an opening
    mesh:(p,c=-.02,o={})=>{for(const q of o.one?[p]:[p,Shape.flip(p)])T.add(Shape.sheet(Shape.round(q,o.r??.02,full?3:1),{map:(a,b)=>map(a,b,c),L:full?.14:.25,uv:(a,b)=>[a/(o.s||.021),b/(o.s||.021)/1.734]}),full?M.mesh:M.carbon)},
    // a line of light on a bed of gloss black. p = the points along it, w = its width, t = how much is left of it at both ends
-   line:(p,w,o={})=>{const t=o.t||[1,1],c=o.c??.006,b=o.bed??.011;for(const q of o.one?[p]:[p,Shape.flip(p)]){const e=Shape.strip(q,w,...t);if(b)T.one(Shape.grow(e,b),c-.03,c-.003,o.bm||M.gloss,{r:.006,b:.002,L:full?o.L??T.L:.17});T.one(e,c-.012,c+.001,o.m||tail,{r:.003,b:.0015,L:full?o.L??T.L:.17})}},
+   line:(p,w,o={})=>{const t=o.t||[1,1],c=o.c??.006,b=o.bed??.011;for(const q of o.one?[p]:[p,Shape.flip(p)]){const e=Shape.strip(q,w,...t);if(b)T.one(Shape.grow(e,b),c-.03,c-.003,o.bm||M.gloss,{r:.006,b:.002,L:o.L??T.L});T.one(e,c-.012,c+.001,o.m||tail,{r:.003,b:.0015,L:o.L??T.L})}},
    // something glowing: a thin bar of light, a little way inside
    lamp:(p,o={})=>{const c=o.c??-.02,m=o.m||tail;for(const q of o.one?[p]:[p,Shape.flip(p)])T.one(q,c-(o.t??.014),c,m,{r:o.r??.004,b:.002,L:o.L})},
-   pipe:(z,y,r,o={})=>{const l=o.l??.17,m=o.m||M.ti,n=full?30:12,[px,py]=map(z,y,0),c=o.c??.03,prof=[[r*.9,-l],[r*.94,-.05],[r,-.012],[r+.004,0],[r-.001,.004],[r-.007,0],[r-.009,-.02],[r*.84,-l*.9]];
-    const g=new THREE.Mesh(new THREE.LatheGeometry(prof.map(p=>new THREE.Vector2(p[0],p[1])),n),m);g.rotation.z=-dir*Math.PI/2;g.position.set(px+dir*c,py,z);if(o.k)g.scale.set(1,1,o.k);A.add(g);
+   pipe:(z,y,r,o={})=>{const l=o.l??.17,m=o.m||M.ti,n=full?30:12,[px,py]=map(z,y,0),c=o.c??.03,prof=[[r*.9,-l],[r*.94,-.05],[r,-.012],[r+.004,0],[r-.001,.004],[r-.007,0]],soot=[[r-.007,0],[r-.009,-.02],[r*.84,-l*.9]];
+    for(const[q,mm]of[[prof,m],[soot,M.soot]]){const g=new THREE.Mesh(new THREE.LatheGeometry(q.map(p=>new THREE.Vector2(p[0],p[1])),n),mm);g.rotation.z=-dir*Math.PI/2;g.position.set(px+dir*c,py,z);if(o.k)g.scale.set(1,1,o.k);A.add(g)}
     const b=new THREE.Mesh(new THREE.CircleGeometry(r*.9,n),M.hole);b.rotation.y=dir*Math.PI/2;b.position.set(px+dir*(c-l*.55),py,z);if(o.k)b.scale.x=o.k;A.add(b)}};
  return T}
 /* soft shadow on the ground under a car */
@@ -423,8 +423,9 @@ function gather(G){
   for(let i=0;i<p.count;i++){P.fromBufferAttribute(p,i).applyMatrix4(M4);s.p.push(P.x,P.y,P.z);P.fromBufferAttribute(n,i).applyMatrix3(N3).normalize();s.n.push(P.x,P.y,P.z);s.u.push(t?t.getX(i):0,t?t.getY(i):0)}
   for(let i=0;i<c;i+=3){const a=k+(ix?ix.getX(i):i),b=k+(ix?ix.getX(i+1):i+1),d=k+(ix?ix.getX(i+2):i+2);turn?s.i.push(a,d,b):s.i.push(a,b,d)}g.dispose()});
  const O=new THREE.Group();for(const[m,s]of sets){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(s.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(s.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(s.u,2));g.setIndex(s.i);O.add(new THREE.Mesh(g,m))}
+ const lamps=O.children.find(o=>o.material===u.tail);if(lamps){const h=halo(lamps.geometry);h.material.uniforms.k.value=.3;O.add(h)}
  O.add(u.shadow);O.userData={tail:u.tail,shadow:u.shadow,ex:u.ex};return O}
-const scrap=g=>{const own=new Set([...Object.values(M),...Parts.shared()]),maps=new Set([...TX.values()].flat());g.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();for(const m of[].concat(o.material))if(!own.has(m)){if(m.map&&!maps.has(m.map))m.map.dispose();m.dispose()}})};
+const scrap=g=>{const own=new Set([...Object.values(M),...Parts.shared()]),maps=new Set([...TX.values()].flat());g.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();for(const m of[].concat(o.material))if(!own.has(m)){if(m.map&&!maps.has(m.map))m.map.dispose();m.uniforms?.t?.value.dispose();m.dispose()}})};
 const shown=new Map();
 const model=w=>{const r=/^rig(\d)$/.exec(w);if(r)return cache[w]??=rig(+r[1]);w=String(w);if(!shown.has(w))shown.set(w,body(w));return keep(shown,w,3,g=>{if(g!==cur)scrap(g)})};
 function env(mood){
@@ -448,7 +449,7 @@ const hue=w=>{const{id:i,kit}=read(w),p=LIST[i].pal,k=Parts.COATS[kit.c];if(k)re
 const clear=()=>{if(cur)scene.remove(cur);if(mirror)scene.remove(mirror);cur=mirror=null};
 function show(id,a,w,h,dpr,ox=0,view={}){
  if(view.car!=null){const m=model(id);if(m.userData.car!==view.car){m.userData.car=view.car;m.userData.label(LIST[read(view.car).id].name,hue(view.car))}}
- if(cur!==model(id)||!mirror){clear();cur=model(id);scene.add(cur);mirror=cur.clone();mirror.scale.y=-1;scene.add(mirror);mirror.children.at(-1).visible=false;cur.traverse(o=>{if(o.isMesh)o.castShadow=o!==cur.userData.shadow});mirror.traverse(o=>{o.castShadow=false})}
+ if(cur!==model(id)||!mirror){clear();cur=model(id);scene.add(cur);mirror=cur.clone();mirror.scale.y=-1;scene.add(mirror);mirror.children.at(-1).visible=false;cur.traverse(o=>{if(o.isMesh)o.castShadow=o!==cur.userData.shadow&&!o.material.uniforms});mirror.traverse(o=>{o.castShadow=false})}
  const big=String(id).startsWith('rig');stage.scale.setScalar(big?3:1);{const[fx,,fz]=view.f||[0,0,0],x=-(fx*Math.cos(a)+fz*Math.sin(a)),z=fx*Math.sin(a)-fz*Math.cos(a);cur.position.set(x,0,z);mirror.position.set(x,-.002,z)}cur.rotation.set(0,a,0);mirror.rotation.set(0,a,0);cur.userData.ramp?.(0);cur.userData.shadow.renderOrder=2;cur.userData.tail.emissiveIntensity=1.6;
  const asp=w/h,half=view.hall?17:13;cam.aspect=asp;cam.fov=half*2;const d=(view.fit||5.6)/2/Math.tan(half*Math.PI/180)/Math.min(asp*(view.use||1),1.7);{const y=view.f?Math.max(0,view.f[1]-.42):0;cam.position.set(0,y+d*Math.sin(view.pitch||.17),d*Math.cos(view.pitch||.17))}cam.near=1;cam.far=200;cam.up.set(0,1,0);cam.lookAt(0,view.f?view.f[1]:view.y||.42,0);cam.updateProjectionMatrix();cam.projectionMatrix.elements[8]-=ox;cam.projectionMatrix.elements[9]-=view.oy||0;
  const L=typeof Hall==='undefined'?null:view.hall?Hall.show(view.hall,R,scene,cam,view.quick):Hall.hide();const grey=1-(L?L.al:0);stage.visible=grey>0;stage.children[0].material.opacity=grey;scene.environment=L?L.env:env('studio');
@@ -458,10 +459,26 @@ function show(id,a,w,h,dpr,ox=0,view={}){
 }
 const snap=(id,w,h,a=-.72)=>{show(id,a,w,h,1,0,String(id).startsWith('rig')?{fit:13.4,pitch:.12,y:1.9}:{fit:5.3,use:1,pitch:.16});const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(R.domElement,0,0);return c};
 
+/* ---------- soft light around the tail lamps: their shape as seen from behind, blurred, on one plane behind the car ---------- */
+let haloM;
+function halo(g){
+ const P=g.attributes.position,I=g.index,n=I?I.count:P.count,m=.26;let z1=0,y0=9,y1=-9,x0=9;
+ for(let i=0;i<P.count;i++){const y=P.getY(i);z1=Math.max(z1,Math.abs(P.getZ(i)));y0=Math.min(y0,y);y1=Math.max(y1,y);x0=Math.min(x0,P.getX(i))}
+ const a=z1+m,h=y1-y0+2*m,w=176,k=w/2/a,H=Math.round(h*k),c=document.createElement('canvas');c.width=w;c.height=H;const q=c.getContext('2d',{willReadFrequently:true});q.fillStyle=q.strokeStyle='#fff';q.lineWidth=.6;
+ for(let i=0;i<n;i+=3){q.beginPath();for(let j=0;j<3;j++){const e=I?I.getX(i+j):i+j;q.lineTo((P.getZ(e)+a)*k,(y1+m-P.getY(e))*k)}q.closePath();q.fill();q.stroke()}
+ const D=q.getImageData(0,0,w,H),S=Float32Array.from({length:w*H},(_,i)=>D.data[i*4+3]/255);
+ const blur=(s,r)=>{for(let t=0;t<3;t++)for(const[d,e,L,N]of[[1,w,w,H],[w,1,H,w]]){const o=new Float32Array(s.length);for(let j=0;j<N;j++){let v=0;const b=j*e;for(let i=-r;i<L;i++){if(i+r<L)v+=s[b+(i+r)*d];if(i-r-1>=0)v-=s[b+(i-r-1)*d];if(i>=0)o[b+i*d]=v/(2*r+1)}}s=o}return s},top=s=>{let v=1e-6;for(const x of s)v=Math.max(v,x);return v};
+ const A=blur(S,2),B=blur(S,8),ta=top(A),tb=top(B);for(let i=0;i<S.length;i++){const v=255*Math.min(1,.5*(A[i]/ta)**.7+.62*(B[i]/tb)**.75);D.data[i*4]=D.data[i*4+1]=D.data[i*4+2]=v;D.data[i*4+3]=255}q.putImageData(D,0,0);
+ haloM??=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor,uniforms:{t:{value:null},k:{value:.5}},
+  vertexShader:'varying vec2 a;varying float f;void main(){a=uv;vec4 m=modelViewMatrix*vec4(position,1.);f=smoothstep(.05,.6,dot(normalize(normalMatrix*vec3(-1.,0.,0.)),-normalize(m.xyz)));gl_Position=projectionMatrix*m;m.z+=.34;vec4 q=projectionMatrix*m;gl_Position.z=q.z/q.w*gl_Position.w;}', // drawn a little nearer, so that bumper and fins do not cut it
+  fragmentShader:'uniform sampler2D t;uniform float k;varying vec2 a;varying float f;void main(){float v=texture2D(t,a).r*k*f;gl_FragColor=vec4(v,v*v*.34,v*v*.2,1.);}'});
+ const M=haloM.clone();M.uniforms.t.value=new THREE.CanvasTexture(c);const e=new THREE.BufferGeometry(),x=x0-.03,b=y0-m,t=y1+m;e.setAttribute('position',new THREE.Float32BufferAttribute([x,b,-a,x,b,a,x,t,a,x,t,-a],3));e.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));e.setIndex([0,1,2,0,2,3]);
+ const o=new THREE.Mesh(e,M);o.renderOrder=4;return o}
+
 /* ---------- versions for the track: same shapes with fewer triangles, merged into a handful of meshes ---------- */
 const trims=[];
 function trim(k=0){ // every plain material of a car in one: colour, roughness, metal and glow travel with the vertices. k = 1: painted, under a clear coat
- if(trims[k])return trims[k];const t=trims[k]=k?new THREE.MeshPhysicalMaterial({vertexColors:true,envMapIntensity:.85,clearcoat:1,clearcoatRoughness:.06}):new THREE.MeshStandardMaterial({vertexColors:true,envMapIntensity:.75});
+ if(trims[k])return trims[k];const t=trims[k]=k?new THREE.MeshPhysicalMaterial({vertexColors:true,envMapIntensity:.85,clearcoat:.5,clearcoatRoughness:.1}):new THREE.MeshStandardMaterial({vertexColors:true,envMapIntensity:.75});
  t.onBeforeCompile=q=>{q.vertexShader=q.vertexShader.replace('void main() {','attribute vec3 rme;varying vec3 vR;\nvoid main() {\nvR=rme;');
   q.fragmentShader=q.fragmentShader.replace('void main() {','varying vec3 vR;\nvoid main() {').replace('#include <roughnessmap_fragment>','float roughnessFactor=vR.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vR.y;').replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vColor*vR.z;')};
  return t}
@@ -481,13 +498,13 @@ function race(w){
  w=String(w);const id=read(w).id;if(!tuned.has(w))tuned.set(w,(()=>{Q=.34;const m=body(w);Q=1;const u=m.userData;u.tail.userData.keep=true;const wheels=u.wheels.map(g=>{const o=g.parent;return{x:o.position.x,y:o.position.y,z:o.position.z,flip:o.rotation.y,R:g.userData.R,g:bake(g)[0].g}});
   // glowing parts have no map: give them their own mesh so that braking can change them
   const parts=bake(m,o=>o===u.shadow||u.wheels.includes(o)||o.material===u.tail),tails=bake(m,o=>o===u.shadow||u.wheels.includes(o)||(o.isMesh&&o.material!==u.tail));m.traverse(o=>{if(o.isMesh&&o!==u.shadow)o.geometry.dispose()});
-  return{parts,tail:tails[0]?.g,wheels,sh:u.shadow,ex:u.ex||LIST[id].ex.map(([z,y])=>[z,y,1,0])}})());
- const b=keep(tuned,w,3,b=>{for(const q of[...b.parts,...b.wheels])q.g.dispose();b.tail?.dispose();b.sh.geometry.dispose();b.sh.material.map.dispose();b.sh.material.dispose();const maps=new Set([...TX.values()].flat());for(const{m}of b.parts)if(!trims.includes(m)){if(m.map&&!maps.has(m.map))m.map.dispose();m.dispose()}});
+  return{parts,tail:tails[0]?.g,halo:tails[0]&&halo(tails[0].g),wheels,sh:u.shadow,ex:u.ex||LIST[id].ex.map(([z,y])=>[z,y,1,0])}})());
+ const b=keep(tuned,w,3,b=>{for(const q of[...b.parts,...b.wheels])q.g.dispose();b.tail?.dispose();if(b.halo){b.halo.geometry.dispose();b.halo.material.uniforms.t.value.dispose();b.halo.material.dispose()}b.sh.geometry.dispose();b.sh.material.map.dispose();b.sh.material.dispose();const maps=new Set([...TX.values()].flat());for(const{m}of b.parts)if(!trims.includes(m)){if(m.map&&!maps.has(m.map))m.map.dispose();m.dispose()}});
  const G=new THREE.Group(),hull=new THREE.Group(),mk=(g,m,p=hull)=>{const q=new THREE.Mesh(g,m);q.castShadow=q.receiveShadow=true;p.add(q);return q};G.rotation.order='YZX';G.add(hull);
- for(const q of b.parts)mk(q.g,q.m);const tail=new THREE.MeshStandardMaterial({color:'#2a0204',emissive:'#ff120a',roughness:.3,toneMapped:false});if(b.tail)mk(b.tail,tail).castShadow=false;
+ for(const q of b.parts)mk(q.g,q.m);const tail=new THREE.MeshStandardMaterial({color:'#2a0204',emissive:'#ff120a',roughness:.3,toneMapped:false});let glow;if(b.tail){mk(b.tail,tail).castShadow=false;glow=new THREE.Mesh(b.halo.geometry,b.halo.material.clone());glow.material.uniforms.t.value=b.halo.material.uniforms.t.value;glow.renderOrder=4;hull.add(glow)}
  const wheels=b.wheels.map(w=>{const st=new THREE.Group(),f=new THREE.Group(),q=mk(w.g,trim(),f);st.position.set(w.x,w.y,w.z);f.rotation.y=w.flip;st.add(f);G.add(st);return{st,m:q,R:w.R,q:w.flip?-1:1,front:w.x>0}});
  const sh=new THREE.Mesh(b.sh.geometry,b.sh.material);sh.rotation.copy(b.sh.rotation);sh.position.y=.02;sh.renderOrder=1;G.add(sh);
- return{g:G,id,body:hull,wheels,tail,shadow:sh,ex:b.ex}}
+ return{g:G,id,body:hull,wheels,tail,glow,shadow:sh,ex:b.ex}}
 /* a container truck for the track: the shell is baked once per type, only the lettering is its own */
 function haul(k,name,hue,res=.8){
  const b=baked['rig'+k]??=(()=>{Q=.4;const r=rig(k),u=r.userData;Q=1;u.tail.userData.keep=true;u.ramp(0);const parts=bake(r,o=>o===u.shadow||o===u.door||u.wheels.includes(o)||o.material===u.tail),tail=bake(r,o=>o===u.shadow||o===u.door||u.wheels.includes(o)||(o.isMesh&&o.material!==u.tail))[0].g;

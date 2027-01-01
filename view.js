@@ -82,13 +82,13 @@ function rushLines(){ // streaks past the camera while the nitro burns
 const pic=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
 function unit(look){ // look = a car with its parts
  const u=Cars.race(look);Object.assign(u,{turned:0,steer:0,lean:0,px:null,side:0,dim:1});
- const night=W.T.night;for(const o of[...u.body.children,...u.wheels.map(w=>w.m)])if(o.material.envMapIntensity!==undefined&&o.material!==u.tail)o.material.envMapIntensity=night?1.55:.6;
+ const night=W.T.night;for(const o of[...u.body.children,...u.wheels.map(w=>w.m)])if(o.material.envMapIntensity!==undefined&&o.material!==u.tail)o.material.envMapIntensity=night?1.55:.4;
  if(night){ // headlights on the road: two soft cones
   beamM??=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,map:pic(256,128,g=>{const m=g.createImageData(256,128);for(let y=0;y<128;y++)for(let x=0;x<256;x++){const a=x/255,wide=5+a*26,v=[46,82].reduce((s,c)=>{const e=(y-64-(c-64)*(1+a*.5))/wide;return s+Math.exp(-e*e*2.2)},0)*ss(0,.1,a)*Math.pow(1-a,1.5)*.62,i=(y*256+x)*4;m.data[i]=255*v;m.data[i+1]=238*v;m.data[i+2]=200*v;m.data[i+3]=255}g.putImageData(m,0,0)})});
   const b=new THREE.Mesh(new THREE.PlaneGeometry(22,9),beamM);b.rotation.x=-Math.PI/2;b.position.set(12.6,.03,0);b.renderOrder=2;u.g.add(b);u.beam=b}
  S.add(u.g);return u}
 function leave(){
- for(const u of[...cars,me])if(u){S.remove(u.g);u.tail.dispose();u.beam?.geometry.dispose();u.flame?.geometry.dispose()}
+ for(const u of[...cars,me])if(u){S.remove(u.g);u.tail.dispose();u.glow?.material.dispose();u.beam?.geometry.dispose();u.flame?.geometry.dispose()}
  for(const t of trucks){S.remove(t.g);for(const m of t.mats){m.map.dispose();m.dispose()}t.tail.dispose()}
  if(paint){W.group.remove(paint);paint.geometry.dispose()}crew?.free();crew=null;
  cars=[];me=null;trucks=[];paint=null;smoke&&(smoke.p=[]);glow&&(glow.p=[]);if(marks){marks.pos.fill(0);marks.last={};marks.o.geometry.attributes.position.needsUpdate=true}
@@ -119,11 +119,11 @@ async function enter(s,g,step=()=>{}){
 const mean=(d,r)=>{const a=World.at(d+r,0),b=World.at(d-r,0);return Math.atan2(a[1]-b[1],2*r)};
 function put(o,d,x,h,yaw,pitch=0,roll=0,road=true){
  const p=World.at(d,x,h),t=World.dir(d);o.position.set(p[0],p[1],p[2]);o.rotation.set(roll+(road?t.b:0),Math.atan2(-t.z,t.x)-yaw,pitch+(road?mean(d,1.4):0))}
-/* wheels, brake light, body movement. a = {v, steer, brake, roll, dive, bump} */
+/* wheels, brake light with its glow, body movement. a = {v, steer, brake, roll, dive, bump} */
 function animate(u,dt,a){
  u.turned+=Math.sign(a.v)*Math.min(Math.abs(a.v)*dt/.34,.27);u.steer+=(a.steer-u.steer)*Math.min(1,dt*10);
  for(const w of u.wheels){w.m.rotation.z=-w.q*u.turned;if(w.front)w.st.rotation.y=-u.steer}
- u.tail.emissiveIntensity=a.brake?1.9:W.T.night?.8:.5;u.body.rotation.set(a.roll||0,0,a.dive||0);u.body.position.y=a.bump||0}
+ {const on=!!a.brake;if(on!==u.lit){u.lit=on;u.tail.emissive.set(on?'#ff4a34':'#ff120a');u.tail.emissiveIntensity=on?2.4:W.T.night?1:.85;if(u.glow)u.glow.material.uniforms.k.value=on?.72:W.T.night?.5:.26}}u.body.rotation.set(a.roll||0,0,a.dive||0);u.body.position.y=a.bump||0}
 function look(a,b,fovH,up=0,least=30){
  cam.position.set(...World.at(...a));cam.up.set(0,1,0);cam.lookAt(...World.at(...b));if(up)cam.rotateZ(up);lens(fovH,least)}
 /* horizontal angle of view; the vertical one follows from the shape of the screen */

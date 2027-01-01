@@ -22,7 +22,7 @@ const KIND={
 function wheel(B,x,q,zo,w,k){
  const{M,full,p}=B,R=B.s.wheel,r=R*(k.r??.81),h=w/2,o=new THREE.Group(),g=new THREE.Group(),put=(e,m)=>{g.add(mesh(project(e,m),m));return e},seg=full?72:18,mid=(a,b,t)=>lerp(a,b,t);
  const rub=[];{const H=(a,b)=>rub.push([a,b]);if(full){H(r-.01,-h+.03);H(r+.006,-h+.006);H(r+.016,-h);H(mid(r,R,.5),-h-.008);H(mid(r,R,.52),-h-.0065);H(mid(r,R,.8),-h-.005);H(R*.966,-h+.01);H(R*.989,-h+.028);H(R,-h+.05);for(const z of[-.52,-.18,.18,.52]){const c=z*h;H(R,c-.006);H(R-.007,c-.005);H(R-.007,c+.005);H(R,c+.006)}H(R,h-.05);H(R*.989,h-.028);H(R*.966,h-.01);H(mid(r,R,.8),h+.005);H(mid(r,R,.52),h+.0065);H(mid(r,R,.5),h+.008);H(r+.016,h);H(r+.006,h-.006);H(r-.01,h-.03)}else{H(r,-h);H(R*.96,-h);H(R,-h+.05);H(R,h-.05);H(R*.96,h);H(r,h)}}
- put(turned(rub,seg),M.rubber);
+ put(turned(rub,seg),M.rubber);put(turned([[R-.001,-h+.058],[R+.0012,-h+.064],[R+.0012,h-.064],[R-.001,h-.058]],seg),M.tread);
  if(k.band){const c=mid(r,R,k.bandAt??.3);const d=(k.bandW??.008)/2;put(turned([[c-d,h+.005],[c-d,h+.0095],[c+d,h+.0095],[c+d,h+.005]],seg),B.flat(k.band,.5))}
  const sp=k.m||M.rim,lip=k.lip||sp,z1=h-.014,z0=h-(k.dish??.055),r0=k.r0??.034,r1=r*.955,dish=a=>lerp(z0,z1,clamp(a/r1,0,1)**(k.bend??1.7));
  put(turned(full?[[r+.006,h-.012],[r+.009,h-.002],[r+.004,h+.002],[r-.006,h-.001],[r-.013,h-.012],[r-.02,h-.05],[r-.03,-h+.05],[r-.012,-h+.02],[r+.004,-h+.012]]:[[r+.006,h-.004],[r-.02,h-.04],[r-.02,-h+.02]],seg),B.both(lip));
@@ -64,12 +64,14 @@ function make(s,p,kit,H){
   return B.body=B.net({u:[xr,xf],sg:-1,frame:F,...o,lines},base)};
  B.cabin=(o,base)=>B.cab=B.net({sg:-1,frame:(u,y,z)=>[u,y,z],...o},base);
  /* one end of the car. lines run across: [across, up, how far out of the plane of the end] */
- B.face=(dir,o,base)=>{const ue=dir>0?xf:xr,N=B.body,pts=N.outline(ue),wz=max(...pts.map(q=>q[0])),bx=z=>N.o.frame(ue,0,z)[0],S=B.net({u:[0,wz],sg:dir,frame:(z,y,c)=>[bx(z)+dir*c,y,z],L:.05,Ls:.03,...o},base);S.keep={id:-1,keep:true,m:null,n:pts.map(([z,y])=>S.inv('f',z,y))};S.dir=dir;S.w=wz;S.x=bx;
+ B.face=(dir,o,base)=>{const ue=dir>0?xf:xr,N=B.body,pts=N.outline(ue),wz=max(...pts.map(q=>q[0])),bx=z=>N.o.frame(ue,0,z)[0],S=B.net({u:[0,wz],end:1,sg:dir,frame:(z,y,c)=>[bx(z)+dir*c,y,z],L:.05,Ls:.03,rough:dir<0?1.7:0,...o},base);S.keep={id:-1,keep:true,m:null,n:pts.map(([z,y])=>S.inv('f',z,y))};S.dir=dir;S.w=wz;S.x=bx;
   // the step between the shell and the face
   const q=[],c=[0,lerp(pts[0][1],pts.at(-1)[1],.5)];for(let i=0;i<pts.length-2;i++){const e=pts[i],f=pts[i+1],a=[bx(e[0]),e[1],e[0]],b=[bx(f[0]),f[1],f[0]],d=S.point('f',...f),h=S.point('f',...e);if(hypot(...sub(a,h))+hypot(...sub(b,d))<.002)continue;const n=cross(sub(b,a),sub(h,a)),out=dir*(h[0]-a[0])>0?1:-1,v=[0,a[1]-c[1],a[2]-c[0]];if(dot(n,v)*out>0)q.push(...a,...b,...d,...a,...d,...h);else q.push(...a,...d,...b,...a,...h,...d)}if(q.length)B.pair(Shape.soft(Shape.geo(q)),o.step||B.a);
-  S.T=H.face(A,(z,y,c=0)=>S.point('f',z,y,c),{dir,red,full,x:ue,w:wz,L:.045});return S};
+  S.T=H.face(A,(z,y,c=0)=>S.point('f',z,y,c),{dir,red,full,x:ue,w:wz,L:.045,Lr:dir<0?.08:0});return S};
  /* wheel arches: an opening in the side, with a lip */
- B.arches=(o={})=>{for(const[x,r]of[[xa,o.ra??s.wheel+.045],[xb,o.rb??s.wheel+.045]]){const c=[];const k=full?56:22;for(let i=0;i<k;i++){const a=i/k*2*PI;c.push(x+r*cos(a),s.wheel+(o.up||0)+r*sin(a))}B.body.cut('v',c,null,{r:0,dir:[0,0,-1],d:.07,cap:0,wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||B.a,L:.05})}};
+ B.arches=(o={})=>{for(const[x,r]of[[xa,o.ra??s.wheel+.045],[xb,o.rb??s.wheel+.045]]){const c=[];const k=full?56:22;for(let i=0;i<k;i++){const a=i/k*2*PI;c.push(x+r*cos(a),s.wheel+(o.up||0)+r*sin(a))}B.body.cut('v',c,null,{r:0,dir:[0,0,-1],d:.07,cap:0,wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||B.a,L:.05,skip:p=>p[0]<xb&&p[1]<(B.heelY??-1)-.02})}};
+ /* the lower corners of the tail are left open, also round to the side: the rear tyres can be seen. y = where the opening ends at the side */
+ B.heel=(S,out,o={})=>{const R=s.wheel,y=o.y??out.at(-3)-.01,k={wall:o.wall||M.gloss,rim:o.rim??.006,lip:o.lip||M.gloss};S.cut('f',out,null,{r:.02,d:o.d??.07,dir:[1,0,0],cap:0,...k});B.heelY=y;B.body.cut('v',[xr-.4,-.1,xr-.4,y,xr+.04,y,xb-R*1.02,y-(o.fall??.03),xb-R*.5,-.1],null,{r:0,...k,skip:p=>p[1]<y-.05||p[0]>xb-R*1.1})};
  /* paint with a picture on a net. draw(g,L) works in metres: x along the net, y = way from the middle, + on the driver's right. L.at(view,a,b) = [x,y] of a place, L.on(q,x,y,f,turn) = upright writing on side q */
  B.livery=(S,draw,o={})=>{const[ua,ub]=S.o.u,h=o.h||3.6,k=(o.k||400)*(full?1:.5),c=document.createElement('canvas');c.width=Math.round((ub-ua)*k);c.height=Math.round(h*k);const g=c.getContext('2d'),base=()=>g.setTransform(k,0,0,-k,-ua*k,h/2*k);base();
   draw(g,{h,ua,ub,at:(v,a,b)=>{const[u,s]=S.inv(v,a,b);return[u,S.way(u,s)]},on:(q,x,y,f,turn=0)=>{g.save();g.setTransform(q*k,0,0,-q*k,(x-ua)*k,(h/2-q*y)*k);g.rotate(turn);f(g);g.restore();base()}});

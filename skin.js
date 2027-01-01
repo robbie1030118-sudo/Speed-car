@@ -48,7 +48,7 @@ function net(o,full,M,add){
    mesh:(p,c=-.02,k={})=>{for(const f of k.one?[map]:[map,sym])add(Shape.sheet(Shape.round(p,k.r??.012,full?3:1),{map:(a,b)=>f(a,b,c),L:full?.1:.2,uv:(a,b)=>[a/(k.s||.021),b/(k.s||.021)/1.734]}),full?M.mesh:M.carbon)}};return T},
   /* everything is cut and becomes geometry. base = material of the rest */
   build(base){
-   const Lu=(o.L||.045)*(full?1:3.2),Ls=(o.Ls||.035)*(full?1:3),us=[];{const k=max(1,ceil((ub-ua)/Lu));for(let i=0;i<=k;i++)us.push(lerp(ua,ub,i/k));for(const x of o.ux||[])if(us.every(u=>abs(u-x)>.004))us.push(x);us.sort((a,b)=>a-b)}
+   const Lu=(o.L||.045)*(full?1:o.rough||3.2),Ls=(o.Ls||.035)*(full?1:o.rough||3),us=[];{const k=max(1,ceil((ub-ua)/Lu));for(let i=0;i<=k;i++)us.push(lerp(ua,ub,i/k));for(const x of o.ux||[])if(us.every(u=>abs(u-x)>.004))us.push(x);us.sort((a,b)=>a-b)}
    const ls=[0];for(let i=0;i<n-1;i++){let l=0;for(let k=0;k<=12;k++){const c=sect(lerp(ua,ub,k/12)).P;l=max(l,hypot(c[i][0]-c[i+1][0],c[i][1]-c[i+1][1]))}const k=clamp(ceil(l/Ls),full?3:1,16),d=min(.008/max(.02,l),.2/k),ka=full&&[0,1,2,3,4].some(j=>K[i](lerp(ua,ub,j/4))>.02),kb=full&&[0,1,2,3,4].some(j=>K[i+1](lerp(ua,ub,j/4))>.02);if(ka&&(i>0||!o.mirror||1))ls.push(i+d);for(let j=1;j<k;j++)ls.push(i+j/k);if(kb)ls.push(i+1-d);ls.push(i+1)}
    const sides=cuts.some(r=>r.q)?[1,-1]:[0];
    for(const q of sides){const sets=weave(us,ls,[...cuts.filter(r=>!r.q||!q||r.q===q),...(S.keep?[S.keep]:[])],base);for(const[m,g]of sets)for(const k of q?[q]:[1,-1]){if(!o.mirror&&k<0&&!q)continue;{add(finish(g,k,m),m);if(full&&S.lined&&m!==M.pane)add(finish(g,k,M.well),M.well)}}
@@ -57,10 +57,10 @@ function net(o,full,M,add){
   outline(u,k=full?10:4){const p=[];for(let i=0;i<n-1;i++)for(let j=0;j<k;j++){const c=sect(u);p.push([val(c,i,j/k,1),val(c,i,j/k,0)])}const c=sect(u).P[n-1];p.push([c[1],c[0]]);p.push([0,c[0]]);return p}};
  const shift=(r,u,s)=>r.dir?[r.dir[0]*r.d,r.dir[1]*r.d,r.dir[2]*r.d]:(m=>[-m[0]*r.d,-m[1]*r.d,-m[2]*r.d])(nor(u,s));
  /* wall around a region that lies deeper or higher, and a bead along its edge */
- const edge=(r,k)=>{const a=[],b=[],ok=[],N=r.n.length;let up=[0,0,0];for(const[u,s]of r.n){const p=at(u,s),m=nor(u,s),d=r.d?shift(r,u,s):[0,0,0],f=r.from?plus(p,m,-r.from):p;ok.push((!o.mirror||abs(p[2])>1e-4)&&s<n-1-1e-4);up=plus(up,m);const e=plus(p,d);a.push([f[0],f[1],f[2]*k]);b.push([e[0],e[1],e[2]*k])}
+ const edge=(r,k)=>{const a=[],b=[],ok=[],no=[],N=r.n.length;let up=[0,0,0];for(const[u,s]of r.n){const p=at(u,s),m=nor(u,s),d=r.d?shift(r,u,s):[0,0,0],f=r.from?plus(p,m,-r.from):p;no.push((o.end&&u>ub-1e-4)||!!r.skip?.(p));ok.push((!o.mirror||abs(p[2])>1e-4)&&s<n-1-1e-4&&!no.at(-1));up=plus(up,m);const e=plus(p,d);a.push([f[0],f[1],f[2]*k]);b.push([e[0],e[1],e[2]*k])}
   if(r.d&&r.wall!==0){const p=[];for(let i=0;i<N;i++){const j=(i+1)%N;if(!ok[i]&&!ok[j])continue;p.push(...a[i],...a[j],...b[j],...a[i],...b[j],...b[i])}if(p.length)add(Shape.soft(Shape.geo(p)),r.wall||M.dark);
    if(!r.m&&r.cap!==0){const q=[],f=r.n.map(v=>new THREE.Vector2(v[0],v[1]));for(const t of THREE.ShapeUtils.triangulateShape(f,[])){const[x,y,z]=t.map(i=>b[i]);q.push(...x,...y,...z,...x,...z,...y)}if(q.length)add(Shape.soft(Shape.geo(q)),M.hole)}} // the end of a duct is closed
-  if(r.rim&&full){const open=ok.indexOf(false),P=[];if(open<0)P.push(...a);else{let i=open;while(!ok[i%N]&&i<open+N)i++;for(let c=0;c<N&&ok[(i+c)%N];c++)P.push(a[(i+c)%N]);const e=a[(i-1+N)%N],f=a[(i+P.length)%N];P.unshift(e);P.push(f)}if(P.length>2)add(Shape.bead(P,r.rim,{closed:open<0,up:unit([up[0],up[1],up[2]*k])||[0,1,0]}),r.lip||M.gloss)}};
+  if(r.rim&&full){const open=ok.indexOf(false),P=[];if(open<0)P.push(...a);else{let i=open;while(!ok[i%N]&&i<open+N)i++;for(let c=0;c<N&&ok[(i+c)%N];c++)P.push(a[(i+c)%N]);const e=(i-1+N)%N,f=(i+P.length)%N;if(!no[e])P.unshift(a[e]);if(!no[f])P.push(a[f])}if(P.length>2)add(Shape.bead(P,r.rim,{closed:open<0,up:unit([up[0],up[1],up[2]*k])||[0,1,0]}),r.lip||M.gloss)}};
  /* cuts the regions into the cells of the net. Every cell stays convex and keeps to one strip between two lines, so creases survive */
  function weave(us,ls,regs,base){
   const E=1e-7,X={m:null},cut=new Map(),nu=us.length-1,ns=ls.length-1,who=new Array(nu*ns).fill(null),B=new Map(),bp=(k,v)=>{const a=B.get(k);a?a.push(v):B.set(k,[v])};
