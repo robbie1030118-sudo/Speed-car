@@ -68,7 +68,7 @@ function net(o,full,M,add){
   strip(p,w,k=full?4:1){const W=typeof w==='function'?w:()=>w,q=S.soft(p,k),o=[],h=1e-3,A=(u,s)=>at(clamp(u,ua,ub),clamp(s,0,n-1)),len=(a,b)=>hypot(...sub(a,b));
    for(let i=0;i<q.length;i+=2)o.push([q[i],q[i+1]]);
    const L=[],R2=[];o.forEach(([u,s],i)=>{const q=at(u,s),gu=max(.2,len(A(u+h,s),A(u-h,s))/(min(u+h,ub)-max(u-h,ua))),up=s+h<=n-1?len(A(u,s+h),q)/h:0,dn=s-h>=0?len(q,A(u,s-h))/h:0,g=max(.004,(up&&dn)?(up+dn)/2:up||dn),[a,b]=o[max(0,i-1)],[c,d]=o[min(o.length-1,i+1)],x=(c-a)*gu,y=(d-b)*g,l=hypot(x,y)||1,e=W(i/(o.length-1))/2,du=-y/l*e/gu,m=x/l*e,ds=(t)=>t/max(.004,(t>0?up||dn:dn||up));L.push(u+du,s+ds(m));R2.unshift(u-du,s+ds(-m))});return[...L,...R2]},
-  seam(v,p,w=.0045,m=M.hole,c={}){return S.cut(v,Shape.strip(p,w),m,{r:0,fine:true,...c})},
+  seam(v,p,w=.0045,m=M.hole,c={}){return full?S.cut(v,v==='n'?S.strip(p,w):Shape.strip(p,w),m,{r:0,fine:true,...c}):S},
   ring(v,a,b,r,m,c={}){const p=[],k=c.k||(full?44:20);for(let i=0;i<k;i++)p.push(a+r*cos(i/k*2*PI),b+r*(c.e||1)*sin(i/k*2*PI));return S.cut(v,p,m,{...c,r:0})},
   /* tools for a drawing: the same names as for the tails */
   tool(v){const map=(a,b,c=0)=>point(v,a,b,c),sym=(a,b,c)=>{const p=map(a,b,c);p[2]=-p[2];return p},Z=v==='n'?(full?.16:.1):1,sq=p=>Z===1?p:p.map((x,i)=>i%2?x*Z:x),un=f=>Z===1?f:(a,b,c)=>f(a,b/Z,c),T={map, // on the net itself a step from line to line counts like ~10 cm

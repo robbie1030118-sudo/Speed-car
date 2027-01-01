@@ -57,8 +57,8 @@ function wheel(B,x,q,zo,w,k){
 function make(s,p,kit,H){
  const{M}=H,full=H.Q===1,G=new THREE.Group(),[xf,xr]=s.ends,[xa,xb]=s.axles,nets=[],own=new Map();
  const B={s,p,kit,M,full,G,
-  /* ink: a paint purer and brighter than the screen's own colours can name: {'#name':[r,g,b (linear), share of it on the track]} */
-  paint:(c,o={})=>{const m=new THREE.MeshPhysicalMaterial({color:c,roughness:p.rough??.3,metalness:p.metal??.35,clearcoat:p.coat??1,clearcoatRoughness:.05,envMapIntensity:p.env??.95,...o}),n=p.ink?.[c];if(n)m.color.setRGB(n[0],n[1],n[2]).multiplyScalar(full?1:n[3]??1);m.userData.paint=true;return m},
+  /* ink: a paint purer and brighter than the screen's own colours can name: {'#name':[r,g,b (linear), share of it on the track, or the colour there: [r,g,b]]} */
+  paint:(c,o={})=>{const m=new THREE.MeshPhysicalMaterial({color:c,roughness:p.rough??.3,metalness:p.metal??.35,clearcoat:p.coat??1,clearcoatRoughness:.05,envMapIntensity:p.env??.95,...o}),n=p.ink?.[c];if(n)n[3]?.length&&!full?m.color.setRGB(...n[3]):m.color.setRGB(n[0],n[1],n[2]).multiplyScalar(full?1:n[3]??1);m.userData.paint=true;return m},
   flat:(c,r=.5,m=0)=>{const k=c+r+m;if(!own.has(k))own.set(k,new THREE.MeshPhysicalMaterial({color:c,roughness:r,metalness:m}));return own.get(k)},
   both:m=>{if(m.side===2)return m;if(!own.has(m))own.set(m,Object.assign(m.clone(),{side:2}));return own.get(m)}};
  const red=new THREE.MeshStandardMaterial({color:'#2a0004',emissive:'#ff0c12',emissiveIntensity:1.6,roughness:.3,toneMapped:false});

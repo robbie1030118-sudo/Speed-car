@@ -8,7 +8,7 @@ const list=[];
 
 /* ---------- 9: bronze, mid-engined, one thin bright line across the nose ---------- */
 /* the places of this body come from the edges of both sides in one photo */
-list.push({name:'銅雀 B1',pal:{hue:'#b5854f',a:'#b38763',b:'#15171a',c:'#c9ced3',metal:.5,rough:.24,caliper:'#3a3d42'},ex:[[-.11,.5],[.11,.5]],spec:{
+list.push({name:'銅雀 B1',pal:{hue:'#b5854f',a:'#b38763',b:'#15171a',c:'#c9ced3',ink:{'#b38763':[.66,.375,.205,[.58,.3,.145]]},metal:.7,rough:.25,env:.84,coat:.7,caliper:'#3a3d42'},ex:[[-.11,.5],[.11,.5]],spec:{
  ends:[2.393,-2.2],axles:[1.38,-1.318],wheel:.35,tyre:[.27,.34],eng:-1.15,jet:.45,
  build(B,A,p,M){
   const{a,full}=B,one=t=>{const f=Skin.track(t,1);return z=>f(z)[0]};
@@ -194,7 +194,7 @@ list.push({name:'雪豹 T8',pal:{hue:'#3f7fa6',a:'#dcdee3',b:'#42617c',c:'#b3202
  }}});
 /* ---------- 11: dull dark grey and ice blue, a deep hollow beside each lamp, lamps like hooks, side windows in one big arc ---------- */
 /* the places of this body come from the edges of both sides in one photo */
-list.push({name:'玄冰 C5',pal:{hue:'#1ea7c9',a:'#2c3339',b:'#1594b4',c:'#1594b4',metal:.5,rough:.45,coat:.12,env:.95,caliper:'#8b949a',band:'#3a8294'},ex:[[-.13,.44],[.13,.44]],spec:{
+list.push({name:'玄冰 C5',pal:{hue:'#1ea7c9',a:'#2c3339',b:'#1594b4',c:'#1594b4',ink:{'#2c3339':[.008,.02,.031,1]},metal:.55,rough:.4,coat:.25,env:.82,caliper:'#8b949a',band:'#3a8294'},ex:[[-.13,.44],[.13,.44]],spec:{
  ends:[2.19,-2.3],axles:[1.38,-1.33],wheel:.35,front:.33,steer:-.16,well:[.372,.405],tyre:[.285,.35],eng:-1.25,jet:.48,
  build(B,A,p,M){
   const{a,full}=B,one=t=>{const f=Skin.track(t,1);return z=>f(z)[0]},P=Math.PI,sc=new THREE.Color('#c6d7f8');
@@ -307,7 +307,7 @@ list.push({name:'玄冰 C5',pal:{hue:'#1ea7c9',a:'#2c3339',b:'#1594b4',c:'#1594b
  }}});
 /* ---------- 12: yellow wedge, black below, two big ducts in the bonnet, claws of light ---------- */
 /* the places of this body come from the edges of both sides in one photo */
-list.push({name:'猛虎 K3',pal:{hue:'#ffd400',a:'#ffbe00',b:'#15171a',c:'#15171a',ink:{'#ffbe00':[2.3,1.28,-.19,.7]},metal:0,rough:.28,env:.44,coat:.6,caliper:'#16181b'},ex:[[-.12,.625],[.12,.625]],spec:{
+list.push({name:'猛虎 K3',pal:{hue:'#ffd400',a:'#ffbe00',b:'#15171a',c:'#15171a',ink:{'#ffbe00':[2.3,1.28,-.19,.7]},metal:0,rough:.26,env:.38,coat:.3,caliper:'#16181b'},ex:[[-.12,.625],[.12,.625]],spec:{
  ends:[2.5,-2.2],axles:[1.38,-1.32],wheel:.345,tyre:[.27,.35],eng:-1.2,jet:.5,poke:.016,
  build(B,A,p,M){
   const{a,full}=B,one=t=>{const f=Skin.track(t,1);return z=>f(z)[0]};
@@ -609,7 +609,7 @@ const ray=(B,A,p,M,o)=>{
   // instead of mirrors slim arms with a lens
   B.slab([[.84,.8,.735],[.74,.8,.735],[.77,.875,.905],[.81,.875,.905]],.014,k);B.loft([[[.835,.872,.885],[.835,.886,.9],[.835,.876,.925],[.835,.863,.905]],[[.76,.872,.88],[.76,.891,.9],[.76,.877,.932],[.76,.858,.905]],[[.7,.875,.89],[.7,.886,.9],[.7,.877,.92],[.7,.867,.905]]],k,{su:4,sv:3,deg:40});
   return{S,C,F,k}};
-list.push({name:'幻翼 Z',pal:{hue:'#cfb0a6',a:'#bfa198',b:'#101215',c:'#d9dcdf',metal:.72,rough:.27,env:1.05,caliper:'#d9dcdf'},ex:[[0,.62]],spec:{
+list.push({name:'幻翼 Z',pal:{hue:'#cfb0a6',a:'#bfa198',b:'#101215',c:'#d9dcdf',ink:{'#bfa198':[.68,.5,.45,[.66,.41,.34]]},metal:.78,rough:.28,env:.95,coat:.65,caliper:'#d9dcdf'},ex:[[0,.62]],spec:{
  ends:[2.42,-2.5],axles:[1.38,-1.37],wheel:.362,tyre:[.28,.35],eng:-1.25,jet:.5,
  build(B,A,p,M){
   const{a}=B,{S,C,k}=ray(B,A,p,M,{back:[-.43,1.95,-.44,1.3,-.44,0]});
@@ -630,7 +630,7 @@ list.push({name:'幻翼 Z',pal:{hue:'#cfb0a6',a:'#bfa198',b:'#101215',c:'#d9dcdf
  }}});
 
 /* ---------- 15: white and black, glass dome, shark fin with a red edge ---------- */
-list.push({name:'雪鯊 Z',pal:{hue:'#eceff1',a:'#eceff1',b:'#101215',c:'#c7ccd0',metal:.45,rough:.25,env:1.05,caliper:'#d31b1f'},ex:[[-.34,.46],[.34,.46]],spec:{
+list.push({name:'雪鯊 Z',pal:{hue:'#eceff1',a:'#eceff1',b:'#101215',c:'#c7ccd0',ink:{'#eceff1':[.84,.93,1.04,1]},metal:.5,rough:.33,env:.74,caliper:'#d31b1f'},ex:[[-.34,.46],[.34,.46]],spec:{
  ends:[2.42,-2.5],axles:[1.38,-1.37],wheel:.362,tyre:[.28,.35],eng:-1.25,jet:.5,
  build(B,A,p,M){
   const{a}=B,sv=B.paint('#a9b0b5',{metalness:.55,roughness:.3}),dark=B.paint('#101215',{metalness:.3,roughness:.32,envMapIntensity:.62}),{S,C,k}=ray(B,A,p,M,{door:sv,fin:dark,back:[-.42,2.1,-.6,2.0,-1.95,2.0,-1.95,0]});
@@ -760,7 +760,7 @@ list.push({name:'鋼鋒 N',pal:{hue:'#9a9d9d',a:'#797c7b',b:'#c2141c',c:'#121417
  }}});
 
 /* ---------- 17: the same arrow in red, without a roof: two hoops, chevrons of light ---------- */
-list.push({name:'烈陽 S',pal:{hue:'#e01620',a:'#bb0d15',b:'#121417',c:'#d9dcdf',metal:.25,rough:.26,env:.72,caliper:'#e2b100',band:'#d3151c'},ex:[[-.17,.38],[.17,.38]],spec:{
+list.push({name:'烈陽 S',pal:{hue:'#e01620',a:'#bb0d15',b:'#121417',c:'#d9dcdf',ink:{'#bb0d15':[.84,.011,.004,.7]},metal:.45,rough:.24,env:.74,caliper:'#e2b100',band:'#d3151c'},ex:[[-.17,.38],[.17,.38]],spec:{
  ends:[2.527,-2.47],axles:[1.38,-1.32],wheel:.347,tyre:[.28,.36],eng:-1.25,jet:.45,open:true,
  build(B,A,p,M){
   const{a}=B,{S,C,k}=spear(B,A,p,M,{line:B.flat('#d3151c',.35,.2),open:true,slat:M.satin});
@@ -784,7 +784,7 @@ list.push({name:'烈陽 S',pal:{hue:'#e01620',a:'#bb0d15',b:'#121417',c:'#d9dcdf
 
 /* ---------- 18: violet, two slots in the nose, throat behind the door, lightning in the tail ---------- */
 /* the places of this body come from the edges of both sides in one photo */
-list.push({name:'紫電 X9',pal:{hue:'#7d3df0',a:'#7a36f2',b:'#121317',c:'#7d5a3c',metal:.32,rough:.24,env:.95,caliper:'#16181b'},ex:[[-.12,.63],[.12,.63]],spec:{
+list.push({name:'紫電 X9',pal:{hue:'#7d3df0',a:'#7a36f2',b:'#121317',c:'#7d5a3c',ink:{'#7a36f2':[.36,.05,1.9,[.3,.045,.74]]},metal:.42,rough:.36,env:.74,coat:.8,caliper:'#16181b'},ex:[[-.12,.63],[.12,.63]],spec:{
  ends:[2.382,-2.2],axles:[1.37,-1.33],wheel:.35,tyre:[.27,.35],eng:-1.25,jet:.5,poke:.016,
  build(B,A,p,M){
   const{a,full}=B,one=t=>{const f=Skin.track(t,1);return z=>f(z)[0]};
