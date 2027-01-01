@@ -61,14 +61,21 @@ function net(o,full,M,add){
    if(zi>=0){const o2=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];if(a[zi]>=0)o2.push(a);if(a[zi]>=0!==b[zi]>=0){const t=a[zi]/(a[zi]-b[zi]);o2.push([lerp(a[0],b[0],t),lerp(a[1],b[1],t)])}}P=o2}
    const Q=[],step=c.L||(full?.03:.09),N=v==='n'?[1,.15]:[1,1];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],k=max(1,ceil(hypot((a[0]-b[0])*N[0],(a[1]-b[1])*N[1])/step));for(let j=0;j<k;j++)Q.push(inv(v,lerp(a[0],b[0],j/k),lerp(a[1],b[1],j/k)))}
    if(Q.length>2)cuts.push({id:++serial,n:Q,m,...c});return S},
+  /* a line [u,s,...] with more points on an even curve through the given ones; it stays sharp where it turns by more than 40 degrees */
+  soft(p,k=full?4:1){const N=p.length/2,P=i=>[p[i*2],p[i*2+1]],A=i=>at(...P(i)),hard=i=>{if(i<=0||i>=N-1)return true;const a=unit(sub(A(i),A(i-1))),b=unit(sub(A(i+1),A(i)));return!a||!b||dot(a,b)<.766},o=[];if(k<2)return p;
+   for(let i=0;i<N-1;i++){const b=P(i),c=P(i+1),a=hard(i)?b:P(i-1),d=hard(i+1)?c:P(i+2);for(let j=0;j<k;j++){const t=j/k;for(let v=0;v<2;v++)o.push(.5*(2*b[v]+(c[v]-a[v])*t+(2*a[v]-5*b[v]+4*c[v]-d[v])*t*t+(3*b[v]-a[v]-3*c[v]+d[v])*t*t*t))}}return[...o,...P(N-1)]},
+ /* outline of a band along a line on the net ([u,s,...], view n), w metres wide everywhere (or a function of the way, 0..1), its bends rounded off */
+  strip(p,w,k=full?4:1){const W=typeof w==='function'?w:()=>w,q=S.soft(p,k),o=[],h=1e-3,A=(u,s)=>at(clamp(u,ua,ub),clamp(s,0,n-1)),len=(a,b)=>hypot(...sub(a,b));
+   for(let i=0;i<q.length;i+=2)o.push([q[i],q[i+1]]);
+   const L=[],R2=[];o.forEach(([u,s],i)=>{const q=at(u,s),gu=max(.2,len(A(u+h,s),A(u-h,s))/(min(u+h,ub)-max(u-h,ua))),up=s+h<=n-1?len(A(u,s+h),q)/h:0,dn=s-h>=0?len(q,A(u,s-h))/h:0,g=max(.004,(up&&dn)?(up+dn)/2:up||dn),[a,b]=o[max(0,i-1)],[c,d]=o[min(o.length-1,i+1)],x=(c-a)*gu,y=(d-b)*g,l=hypot(x,y)||1,e=W(i/(o.length-1))/2,du=-y/l*e/gu,m=x/l*e,ds=(t)=>t/max(.004,(t>0?up||dn:dn||up));L.push(u+du,s+ds(m));R2.unshift(u-du,s+ds(-m))});return[...L,...R2]},
   seam(v,p,w=.0045,m=M.hole,c={}){return S.cut(v,Shape.strip(p,w),m,{r:0,fine:true,...c})},
   ring(v,a,b,r,m,c={}){const p=[],k=c.k||(full?44:20);for(let i=0;i<k;i++)p.push(a+r*cos(i/k*2*PI),b+r*(c.e||1)*sin(i/k*2*PI));return S.cut(v,p,m,{...c,r:0})},
   /* tools for a drawing: the same names as for the tails */
-  tool(v){const map=(a,b,c=0)=>point(v,a,b,c),sym=(a,b,c)=>{const p=map(a,b,c);p[2]=-p[2];return p},T={map,
-   one:(p,c0,c1,m,k={},f=map)=>add(Shape.plate(Shape.round(p,k.r??.006,full?3:1),c0,c1,{map:f,L:full?k.L??.08:k.R??.17,bevel:full?k.b??.002:0,holes:(k.holes||[]).map(h=>Shape.round(h,k.r??.006,full?3:1))}),m),
+  tool(v){const map=(a,b,c=0)=>point(v,a,b,c),sym=(a,b,c)=>{const p=map(a,b,c);p[2]=-p[2];return p},Z=v==='n'?(full?.16:.1):1,sq=p=>Z===1?p:p.map((x,i)=>i%2?x*Z:x),un=f=>Z===1?f:(a,b,c)=>f(a,b/Z,c),T={map, // on the net itself a step from line to line counts like ~10 cm
+   one:(p,c0,c1,m,k={},f=map)=>add(Shape.plate(Shape.round(sq(p),k.r??.006,full?3:1),c0,c1,{map:un(f),L:full?k.L??.08:k.R??.17,bevel:full?k.b??.002:0,holes:(k.holes||[]).map(h=>Shape.round(sq(h),k.r??.006,full?3:1))}),m),
    put:(p,c0,c1,m,k={})=>{if(k.fine&&!full)return;T.one(p,c0,c1,m,k);T.one(p,c0,c1,m,k,sym)},
    line:(p,w,k={})=>{const e=Shape.strip(p,w,...(k.t||[1,1])),c=k.c??.004;for(const f of k.one?[map]:[map,sym]){if(k.bed)T.one(Shape.grow(e,k.bed),c-.02,c-.003,k.bm||M.gloss,{r:.004,b:.001,L:k.L,R:k.R},f);T.one(e,c-.006,c+.002,k.m,{r:k.r??.002,b:.0008,L:k.L??.06,R:k.R},f)}},
-   mesh:(p,c=-.02,k={})=>{for(const f of k.one?[map]:[map,sym])add(Shape.sheet(Shape.round(p,k.r??.012,full?3:1),{map:(a,b)=>f(a,b,c),L:full?.1:.2,uv:(a,b)=>[a/(k.s||.021),b/(k.s||.021)/1.734]}),full?M.mesh:M.carbon)}};return T},
+   mesh:(p,c=-.02,k={})=>{for(const f of k.one?[map]:[map,sym])add(Shape.sheet(Shape.round(sq(p),k.r??.012,full?3:1),{map:(a,b)=>f(a,b/Z,c),L:full?.1:.2,uv:(a,b)=>[a/(k.s||.021),(Z===1?b:way(a,b/Z))/(k.s||.021)/1.734]}),full?k.m||M.mesh:M.carbon)}};return T},
   /* everything is cut and becomes geometry. base = material of the rest */
   build(base){
    const Lu=(o.L||.045)*(full?1:o.rough||3.2),Ls=(o.Ls||.035)*(full?1:o.rough||3),us=[];{const k=max(1,ceil((ub-ua)/Lu));for(let i=0;i<=k;i++)us.push(lerp(ua,ub,i/k));for(const x of o.ux||[])if(us.every(u=>abs(u-x)>.002))us.push(x);us.sort((a,b)=>a-b)}

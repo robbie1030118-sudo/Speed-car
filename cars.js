@@ -55,10 +55,10 @@ function face(A,map,o){const{dir,red:tail,full}=o;
  const T={...o,map,
    add:(g,m)=>A.add(new THREE.Mesh(g,m)),
    // plate in the plane of the face, from c0 to c1 outwards
-   one:(p,c0,c1,m,o={})=>T.add(Shape.plate(Shape.round(p,o.r??.008,full?3:1),c0,c1,{map,L:full?o.L??.1:T.Lr||.17,bevel:full?o.b??.003:0,holes:(o.holes||[]).map(h=>Shape.round(h,o.r??.008,full?3:1))}),m),
+   one:(p,c0,c1,m,o={})=>T.add(Shape.plate(Shape.round(p,o.r??.008,full?3:1),c0,c1,{map,L:full?o.L??.1:o.R||T.Lr||.17,bevel:full?o.b??.003:0,holes:(o.holes||[]).map(h=>Shape.round(h,o.r??.008,full?3:1))}),m),
    put:(p,c0,c1,m,o={})=>{T.one(p,c0,c1,m,o);T.one(Shape.flip(p),c0,c1,m,{...o,holes:o.holes?.map(Shape.flip)})},
    // wire mesh inside an opening
-   mesh:(p,c=-.02,o={})=>{for(const q of o.one?[p]:[p,Shape.flip(p)])T.add(Shape.sheet(Shape.round(q,o.r??.02,full?3:1),{map:(a,b)=>map(a,b,c),L:full?.14:.25,uv:(a,b)=>[a/(o.s||.021),b/(o.s||.021)/1.734]}),full?M.mesh:M.carbon)},
+   mesh:(p,c=-.02,o={})=>{for(const q of o.one?[p]:[p,Shape.flip(p)])T.add(Shape.sheet(Shape.round(q,o.r??.02,full?3:1),{map:(a,b)=>map(a,b,c),L:full?.14:.25,uv:(a,b)=>[a/(o.s||.021),b/(o.s||.021)/1.734]}),full?o.m||M.mesh:M.carbon)},
    // a line of light on a bed of gloss black. p = the points along it, w = its width, t = how much is left of it at both ends
    line:(p,w,o={})=>{const t=o.t||[1,1],c=o.c??.006,b=o.bed??.011;for(const q of o.one?[p]:[p,Shape.flip(p)]){const e=Shape.strip(q,w,...t);if(b)T.one(Shape.grow(e,b),c-.03,c-.003,o.bm||M.gloss,{r:.006,b:.002,L:o.L??T.L});T.one(e,c-.012,c+.001,o.m||tail,{r:.003,b:.0015,L:o.L??T.L})}},
    // something glowing: a thin bar of light, a little way inside

@@ -28,7 +28,7 @@ const hook=(T,A,M,z,y,m)=>{const[x,,]=T.map(z,y);const g=new THREE.Mesh(new THRE
 function wing(A,M,o){
  const{x,y,ch=.34,span=1.86,ang=.15,flap,end,endM=M.carbon,m=M.carbon,necks,nz=.3,neckM=M.gun,edge,tail,word,lift=.0}=o,h=span/2,te=(x0,y0,c,a)=>[x0-c/2*Math.cos(a),y0+c/2*Math.sin(a)],put=(p,z,t,mm,r=.02,holes)=>A.add(new THREE.Mesh(Shape.plate(Shape.round(p,r),z-t/2,z+t/2,{bevel:A.full?.003:0,holes:holes?.map(q=>Shape.round(q,.004))}),mm));
  A.foil(x,y,ch,span,ang,m);let[ex,ey]=te(x,y,ch,ang),fx,fy;if(flap){fx=ex-flap[0];fy=ey+flap[1];A.foil(fx,fy,flap[2],span,flap[3],o.flapM||m);[ex,ey]=te(fx,fy,flap[2],flap[3])}
- if(edge)A.box(ex-.002,ey+.004,0,.008,.022,span,edge); // bright strip along the last edge
+ if(edge)A.box(ex-.002,ey+.004-(.022-(o.eh??.022))/2,0,.008,o.eh??.022,span,edge); // bright strip along the last edge
  A.both(q=>{put(end,q*(h+.006),.014,endM,o.er??.03);if(o.slots)for(let i=0;i<4;i++){const[sx,sy,l,a]=o.slots,u=sx-i*.034;put([u,sy,u-.014,sy,u-.014-a*l,sy+l,u-a*l,sy+l],q*(h+.006),.0165,M.hole,.003)}
   if(necks)put(necks,q*nz,.018,neckM,.03)});
  if(tail)A.both(q=>put(tail,q*(h+.006),.018,A.red,.004));
