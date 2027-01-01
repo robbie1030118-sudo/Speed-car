@@ -15,6 +15,8 @@ const KIND={
  wye:(k,r0,r1)=>{const a=k.w0??.022,b=k.w1??.012,f=lerp(r0,r1,k.fork??.42),d=(k.gap??.24)*r1;return[[r0,-a,f,-a*.85,r1,-d-b,r1,-d+b,f+(r1-r0)*.14,0,r1,d-b,r1,d+b,f,a*.85,r0,a]]},
  // curved blades
  swirl:(k,r0,r1)=>{const a=k.w0??.014,b=k.w1??.024,t=(k.turn??.3)*r1,L=[],O=[];for(let i=0;i<=6;i++){const s=i/6,x=lerp(r0,r1,s),y=t*s*s,w=lerp(a,b,s);L.push(x,y-w);O.unshift(x,y+w)}const q=[];for(let i=0;i<O.length;i+=2)q.push(O[i],O[i+1]);return[[...L,...q]]},
+ // two ribs side by side that meet far out and part again towards the rim
+ knot:(k,r0,r1)=>{const P=[],w=k.w0??.0062,f=(k.fork??.7)*r1,d=(k.gap??.13)*r1,e=k.in??.016,bar=(a,b,c,d,h)=>{const l=hypot(c-a,d-b),x=(d-b)/l*h,y=(c-a)/l*h;P.push([a+x,b-y,c+x,d-y,c-x,d+y,a-x,b+y])};for(const q of[-1,1]){bar(r0,q*e,f+.006,q*w*.55,w);bar(f-.006,0,r1,q*d,w*.92)}return P},
  // straight spokes
  bar:(k,r0,r1)=>{const a=k.w0??.02,b=k.w1??.014;return[[r0,-a,r1,-b,r1,b,r0,a]]},
  // open frames: two long spokes to the rim, inside them a stem that forks at both ends
