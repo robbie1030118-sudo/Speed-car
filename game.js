@@ -23,14 +23,21 @@ const G={mode:'menu',track:0,diff:1,sound:true,auto:false};
 let race={type:'free',road:0,level:DIFF[1][1],k:1,laps:0,nitro:false};
 /* the 24 hours: ten laps of the longest day circuit. from = hour of the start, set = laps a set of tyres lasts, turn = laps between two stops of a rival, say = what is told at which hour */
 const DAY={road:TRACKS.findIndex(t=>t.id==='lm'),laps:10,from:16,set:4.2,turn:3,say:[[20.6,'太陽快下山了'],[22.2,'天黑了，車燈打開'],[24,'半夜 12 點，還在跑！'],[29.9,'天亮了！'],[36,'中午 12 點，還有 4 小時']]};
-const passed=()=>24*clamp(R.d/(LAPS*LEN),0,1); // hours since the start: they pass with the distance, so that the last one ends at the finish line
-/* the weather of the 24 hours. Every race draws its own showers: [start, end, strength], in hours since the start. They begin on the way round, and never so late that nobody can come in for rain tyres any more.
-   Clouds, rain and the water on the road follow from the hour alone: a race that goes on later finds its weather again, and the pit crew can look ahead */
+const HOUR=5670,is24=()=>race.type==='long'; // metres of one hour
+const passed=()=>is24()?24*clamp(R.d/(LAPS*LEN),0,1):Math.max(0,R.d)/HOUR; // hours since the start: they pass with the distance, so that the last one of the 24 ends at the finish line
+/* the weather. Every race draws its own showers: [start, end, strength], in hours since the start. They begin on the way round, and never so late that nobody can come in for rain tyres any more.
+   Clouds, rain and the water on the road follow from the hour alone: a race that goes on later finds its weather again, the pit crew can look ahead, and two friends get wet at the same place */
 function showers(r=Math.random){const l=[],lap=24/DAY.laps,u=(a,b)=>a+(b-a)*r(),two=v=>Math.round(v*100)/100;let n=[0,0,1,1,2][Math.floor(r()*5)];
  while(n<DAY.laps-1){const a=n+u(.3,.75),b=a+u(1.35,1.95);l.push([two(a*lap),two(b*lap),two(u(.5,1))]);n=Math.ceil(b+u(.7,1.9))}return l}
-const most=f=>R.wx?R.wx.reduce((m,[a,b,w])=>Math.max(m,f(a,b,w)),0):0;
-const rainAt=h=>most((a,b,w)=>w*soft(a,a+.3,h)*(1-soft(b-.4,b,h))),cloudAt=h=>most((a,b,w)=>(.64+.36*w)*soft(a-1.2,a-.05,h)*(1-soft(b-.1,b+1.1,h))),waterAt=h=>most((a,b,w)=>Math.min(1,.6+.5*w)*soft(a+.04,a+.55,h)*(1-soft(b-.15,b+1.2,h)));
-const suits=()=>race.type==='long'&&waterAt(passed()+.55)>.3?1:0; // tyres the crew puts on now: 1 = rain tyres
+/* in the shorter races there is one shower or none. It comes early enough for a stop at the end of a lap, or it rains from the start and everybody sets out on rain tyres. So it always is where nobody can stop, because the race has a single lap */
+let fair=1; // races without rain in a row: the longer it stays dry, the sooner it rains
+function shower(r,chance){const lap=LEN/HOUR,u=(a,b)=>a+(b-a)*r(),two=v=>Math.round(v*100)/100,w=two(u(.6,1));if(r()>=chance)return[];
+ if(LAPS<2||r()<.25)return[[-2,two(u(.45,1.1)*LAPS*lap),w]];const a=(LAPS>2&&r()<.4?1:0)+u(.2,.68);return[[two(a*lap),two((a+u(1.3,2.3))*lap),w]]}
+const dice=t=>{let s=7;for(const c of t)s=(s*31+c.charCodeAt(0))%2147483647||1;const r=()=>(s=s*16807%2147483647)/2147483647;r();r();r();return r}; // the same word gives the same throws on both sides of a duel
+function forecast(){if(G.wx)return G.wx;if(is24())return showers();if(race.type==='duel')return shower(dice(String(race.id)),.6);const l=shower(Math.random,[.45,.7,1][Math.min(2,fair)]);fair=l.length?0:fair+1;return l} // G.wx = weather asked for by a test
+const most=f=>R.wx.reduce((m,[a,b,w])=>Math.max(m,f(a,b,w)),0),haste=()=>is24()?1:.5; // clouds gather and roads dry twice as fast where the race is short
+const rainAt=h=>{const q=haste();return most((a,b,w)=>w*soft(a,a+.3*q,h)*(1-soft(b-.4*q,b,h)))},cloudAt=h=>{const q=haste();return most((a,b,w)=>(.64+.36*w)*soft(a-1.2*q,a-.05*q,h)*(1-soft(b-.1*q,b+1.1*q,h)))},waterAt=h=>{const q=haste();return most((a,b,w)=>Math.min(1,.6+.5*w)*soft(a+.04*q,a+.55*q,h)*(1-soft(b-.15*q,b+1.2*q,h)))};
+const suits=()=>R.wx.length&&waterAt(passed()+.55*haste())>.3?1:0; // tyres the crew puts on now: 1 = rain tyres
 const take=o=>{if(Number.isInteger(o.diff))G.diff=clamp(o.diff,0,2);if(typeof o.sound==='boolean')G.sound=o.sound;G.track=Math.max(0,TRACKS.findIndex(t=>t.id===o.trk))};
 const mine=()=>({trk:TRACKS[G.track].id,car:S.car,rig:S.rig,diff:G.diff,sound:G.sound});
 const SAVE=6; // version of a race that is put away to go on later; older ones know nothing of the life of a set of tyres
@@ -85,7 +92,7 @@ let ways=[]; // the line of every car from its container to the grid
 const keys={l:0,r:0,u:0,d:0,h:0,n:0}; // h = drift, n = nitro
 
 const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}; // in any order
-function grid(){
+function grid(wx=[]){ // wx = the showers of this race
  const car=S.car,kit=S.kit[car]||{},look=Cars.word(car,kit),duel=race.type==='duel',long=race.type==='long',lvl=race.level,pits=LAPS>1?1:0,o=[];
  const place=i=>({d:-6-7.5*i,x:i%2?-.45:.45}),when=long?[2,3,4,3,2,4,3]:LAPS>2?[1,2,1,2,2,1,2]:[1,1,0,1,1,0,1]; // lap after which a rival stops for tyres
  const field=mix(Cars.LIST.map((c,i)=>i).filter(i=>i!==car)).slice(0,7),spare=[0,1,2,3,4,5,6,7].filter(i=>i!==car&&!field.includes(i)),box=i=>i<8?i:spare.shift(); // other rivals every time. The first eight cars have a garage of their own, the rest move into the free ones
@@ -93,7 +100,8 @@ function grid(){
  if(duel)o.push(foe(race.foe.n,race.foe.look,race.host?1:0,{d:-6,x:race.host?-.45:.45},0,{net:1,rig:race.foe.rig,board:race.foe.n,stop:0,halt:View.HALT,dr:0,on:0}));
  else FOES.forEach((name,i)=>o.push(foe(name,field[i],box(field[i]),place(i),i)));
  const q=duel?{d:-6,x:race.host?.45:-.45}:place(7),p=duel&&race.even?Store.EVEN:Store.perf(car,kit);
- R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,life:(long?DAY.set:.62*LAPS)*LEN,...(long?{hour:DAY.from,told:0,wx:showers(),sky:0}:{}),rain:0,wet:0,dim:0,rt:0,ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
+ R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,life:(long?DAY.set:.62*LAPS)*LEN,...(long?{hour:DAY.from,told:0}:{}),wx,sky:0,rain:0,wet:0,dim:0,rt:0,ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
+ if(wx.length){R.rain=rainAt(0);R.dim=cloudAt(0);R.wet=waterAt(0);if(R.wet>.3){R.sky=-1;for(const q of[R,...o])q.rt=1}}
  plot();
 }
 const plot=()=>{ways=[...R.cars.filter(o=>o.foe),R].map((o,i)=>World.way(i,{d:o.slot,x:o.sx*HW}))};
@@ -142,10 +150,11 @@ function book(){ // ask for a stop, or take it back
 const grip=o=>1-.24*Math.pow(1-o.ty,1.4); // worn tyres make a car slower
 const wear=(o,dt,k=1)=>{if(R.pits)o.ty=Math.max(0,o.ty-o.v*dt*k*(o.rt?lerp(1.7,.85,R.wet):1-.3*R.wet)/R.life)};
 /* water on the road: dry tyres slide and lose speed, rain tyres grip. On a dry road rain tyres are too soft: a little slow, and soon gone */
-const TYRE=['乾胎','雨胎'],hug=o=>o.rt?lerp(.93,.9,R.wet):1-.44*R.wet,pace=o=>o.rt?lerp(.93,.96,R.wet):1-.17*R.wet;
-/* R.sky = what was told last: 0 fair, 1 clouds, 2 rain, 3 rain is over, road still wet */
+const TYRE=['乾胎','雨胎'],hug=o=>o.rt?lerp(.93,.9,R.wet):1-.44*R.wet,pace=o=>o.rt?lerp(.93,.96,R.wet):1-(is24()?.17:.22)*R.wet; // in a short race there are few metres to win back a stop, so there dry tyres lose more
+/* R.sky = what was told last: 0 fair, 1 clouds, 2 rain, 3 rain is over, road still wet, -1 nothing yet of the rain at the start */
 function weather(){
  const h=passed(),key=touch?'點「進站」':'按 P 進站';R.rain=rainAt(h);R.dim=cloudAt(h);R.wet=waterAt(h);
+ if(R.sky<0){if(R.t>2.4){R.sky=2;toast('下雨天出發，車隊已經裝好雨胎')}return}
  if(!R.sky&&R.dim>.2){R.sky=1;if(R.rain<.1)toast('天空變暗，快下雨了')}
  if(R.sky!==2&&R.rain>.1){R.sky=2;beep(520,.3);toast(R.rt?'下雨了！雨胎剛好派上用場':'下雨了！路很滑，'+key+'換雨胎')}
  else if(R.sky===2&&R.rain<.06){R.sky=3;toast('雨停了，路還濕濕的')}
@@ -179,9 +188,9 @@ function contact(o){
 /* the player's car in the pits */
 function drive(){
  const dt=drive.dt,was=R.pit,w=R.wait;R.st*=.8;R.dr=0;R.launch=0;R.bump=Math.max(0,R.bump-dt);stop(R,R.box,dt,[...R.cars,R]);
- if(R.pit===2){const t=R.halt-R.wait;for(const k of[.35,1.2])if(R.halt-w<k&&t>=k)gun();if(R.wait<.3&&w>=.3)beep(880,.3);say(R.wait>.3?(race.type==='long'?'換'+TYRE[suits()]+' ':'換輪胎 ')+Math.max(0,R.wait).toFixed(1)+' 秒':'出發！')}
+ if(R.pit===2){const t=R.halt-R.wait;for(const k of[.35,1.2])if(R.halt-w<k&&t>=k)gun();if(R.wait<.3&&w>=.3)beep(880,.3);say(R.wait>.3?(R.wx.length?'換'+TYRE[suits()]+' ':'換輪胎 ')+Math.max(0,R.wait).toFixed(1)+' 秒':'出發！')}
  else if(R.pit===3&&was===2){R.warn=0;R.lit=1}else if(R.pit===3&&R.lit&&since(R.d)>World.boxAt(R.box)+22){R.lit=0;say('離開進站區前，限速 100')}
- else if(!R.pit&&was){last.say='';toast(race.type==='long'?'換好'+TYRE[R.rt]+(R.rt?'，抓得住濕濕的路':'了'):'換好新輪胎')}}
+ else if(!R.pit&&was){last.say='';toast(R.wx.length?'換好'+TYRE[R.rt]+(R.rt?'，抓得住濕濕的路':'了'):'換好新輪胎')}}
 function step(dt){
  drive.dt=dt;
  if(G.mode==='film')return arrive(dt)?show():0;if(G.mode==='form')return form(dt);
@@ -192,8 +201,8 @@ function step(dt){
  if(G.mode!=='race'&&G.mode!=='done'){R.v=0;return}
  const auto=G.mode!=='race'||G.auto,I=auto?pilot():{s:keys.r-keys.l,u:keys.u||(touch&&!keys.d),d:keys.d,h:keys.h,n:keys.n},p=R.p;
  if(G.auto&&G.mode==='race'){let c=0;for(let z=0;z<190;z+=10)c=Math.max(c,Math.abs(bend(R.d+z)));I.n=R.nb&&R.t>3&&c<1.6?1:0}
- const all=[...R.cars,R],home=since(R.d);if(R.wx&&!R.fin)weather();
- if(G.auto&&!R.want&&(race.type==='long'?R.ty<.42||R.rt!==suits():nextIn()===LAPS-1)&&can())R.want=1;
+ const all=[...R.cars,R],home=since(R.d);if(!R.fin)weather();
+ if(G.auto&&!R.want&&(race.type==='long'?R.ty<.42||R.rt!==suits():R.wx.length?R.rt!==suits()||R.ty<.5&&nextIn()===LAPS-1:nextIn()===LAPS-1)&&can())R.want=1;
  if(G.mode==='race'&&free()&&(R.want&&can()&&home>IN&&home<LATE||home>-172&&home<-130&&R.x<-1.13&&R.v<90&&nextIn()<=LAPS)){R.pit=1;R.want=0;R.on=0;say('進站，限速 100')}
  if(R.pit)drive();else{
  const pct=R.v/MAX,c=bend(R.d),off=Math.abs(R.x)>1.04,fresh=grip(R),bite=hug(R);R.launch=Math.max(0,R.launch-dt);R.bump=Math.max(0,R.bump-dt);
@@ -205,13 +214,13 @@ function step(dt){
  R.on=I.n&&I.u&&R.nb&&!R.lock?1:0;
  if(R.on){if(!R.used){R.used=1;if(!race.gift){S.nitro=Math.max(0,S.nitro-1);keep()}long.put()}R.nos-=dt/p.burn;if(R.nos<=0){R.nb--;R.on=0;R.lock=1;R.nos=R.nb?1:0;toast(R.nb?'第一條用完，第二條滿了':'氮氣用完了');if(R.nb)beep(990,.2)}}
  if(Math.abs(R.dr)>.5&&G.mode==='race')R.slide+=R.v*dt;else if(R.slide){if(R.slide>=25){R.slid+=R.slide;toast('甩尾 '+Math.round(R.slide)+' 公尺')}R.slide=0}
- let top=MAX*Math.min(p.cap||9,p.v*(R.on?1+p.boost:1)*fresh*(R.wx?pace(R):1));if(off)top=MAX*.42;if(drift)top=Math.min(top,MAX*.95*p.v);wear(R,dt,(1+Math.abs(R.dr)*.9+(off?1:0))*p.wear);
+ let top=MAX*Math.min(p.cap||9,p.v*(R.on?1+p.boost:1)*fresh*pace(R));if(off)top=MAX*.42;if(drift)top=Math.min(top,MAX*.95*p.v);wear(R,dt,(1+Math.abs(R.dr)*.9+(off?1:0))*p.wear);
  if(R.v>top)R.v=Math.max(top,R.v-MAX*(off?.75:.28)*dt);
- else if(I.d&&!drift)R.v-=MAX*.5*(R.wx?.25+.75*bite:1)*dt;
- else if(I.u)R.v=Math.min(top,R.v+MAX*(R.on?.5:.36)*p.a*(R.wx?.4+.6*bite:1)*(1-.72*Math.min(1,pct))*dt);
+ else if(I.d&&!drift)R.v-=MAX*.5*(.25+.75*bite)*dt;
+ else if(I.u)R.v=Math.min(top,R.v+MAX*(R.on?.5:.36)*p.a*(.4+.6*bite)*(1-.72*Math.min(1,pct))*dt);
  else R.v-=MAX*.18*dt;
  R.v=Math.max(0,R.v);
- R.x+=dt*2.1*Math.min(1,pct*1.4)*(R.st*(1+.5*Math.abs(R.dr))*(.35+.65*fresh)*p.g*(R.wx?bite:1)-c*.17*pct);
+ R.x+=dt*2.1*Math.min(1,pct*1.4)*(R.st*(1+.5*Math.abs(R.dr))*(.35+.65*fresh)*p.g*bite-c*.17*pct);
  if(R.wet&&!R.rt&&R.v>18)R.x+=dt*.13*R.wet*pct*Math.sin(R.d*.019+2.6*Math.sin(R.d*.0071)); // on a film of water the car swims
  const wall=room(R.d,R.x);if(Math.abs(R.x)>wall){R.x=Math.sign(R.x)*wall;if(R.v>MAX*.3){R.v-=MAX*.55*p.hit*dt;View.spark(R,Math.sign(R.x),.45)}}
  R.d+=R.v*dt;
@@ -225,12 +234,12 @@ function step(dt){
  }
  for(const o of R.cars){
   if(o.net){Duel.move(o,dt);contact(o);o.pd=near(o);continue}
-  if(!o.pit&&G.mode==='race'&&(o.stop||o.turn)){const L=Math.floor(o.d/LEN)+1,s=since(o.d); // tyres are worn, or wrong for the weather. Who is bold waits until the road shows it
-   if(s>IN&&s<LATE&&L<LAPS&&(L===o.stop||o.turn&&o.rt!==suits()&&(!o.bold||(o.rt?R.wet<.3:R.wet>.5)))){o.pit=1;o.stop=o.turn&&L+o.turn<LAPS?L+o.turn:0}}
+  if(!o.pit&&G.mode==='race'&&(o.stop||o.turn||R.wx.length)){const L=Math.floor(o.d/LEN)+1,s=since(o.d); // tyres are worn, or wrong for the weather. Who is bold waits until the road shows it
+   if(s>IN&&s<LATE&&L<LAPS&&(L===o.stop||R.wx.length&&o.rt!==suits()&&(!o.bold||(o.rt?R.wet<.3:R.wet>.5)))){o.pit=1;o.stop=o.turn&&L+o.turn<LAPS?L+o.turn:0}}
   if(o.pit){stop(o,o.box,dt,all);contact(o);o.pd=near(o);o.tx=o.x;o.lv=0;continue}
-  let want=o.top*grip(o)*(R.wx?pace(o):1);wear(o,dt);
+  let want=o.top*grip(o)*pace(o);wear(o,dt);
   if(o.foe){
-   want*=1-Math.max(0,Math.max(Math.abs(bend(o.d)),Math.abs(bend(o.d+17)))-2.5)*.022*(R.wx?1+1.6*(1-hug(o)):1);
+   want*=1-Math.max(0,Math.max(Math.abs(bend(o.d)),Math.abs(bend(o.d+17)))-2.5)*.022*(1+1.6*(1-hug(o)));
    if(G.mode==='race')want*=race.type==='long'?pack(o,o.d-R.d):band(o.d-R.d);
    if(R.fin&&o.fin)want*=.8;
    // own line through the bend, unless somebody slower is in the way: then the clearest lane. The faster, the further ahead
@@ -291,7 +300,7 @@ function size(){W=innerWidth;H=innerHeight;if(scrollX||scrollY)scrollTo(0,0);dpr
 let toastT=0;const toast=s=>{if(G.mode!=='race')return;$('toast').textContent=s;$('toast').style.opacity=1;toastT=1.5};
 function show(){
  const m=G.mode,drive=m==='race'||m==='count'||m==='form',play=drive||m==='pause',home=m==='menu';
- $('film').hidden=m!=='film';$('hud').hidden=!play;$('pau').hidden=!drive;$('pit').hidden=!play||!R.pits;$('clk').hidden=!play||R.hour===undefined;$('paused').hidden=m!=='pause'&&!(asked&&drive);$('done').hidden=m!=='done'||!ready;$('load').hidden=m!=='load';$('pads').classList.toggle('on',drive);
+ $('film').hidden=m!=='film';$('hud').hidden=!play;$('pau').hidden=!drive;$('pit').hidden=!play||!R.pits;$('clk').hidden=!play;$('paused').hidden=m!=='pause'&&!(asked&&drive);$('done').hidden=m!=='done'||!ready;$('load').hidden=m!=='load';$('pads').classList.toggle('on',drive);
  if(!home)for(const i of['home','mode','panel','tag','gift'])$(i).hidden=true;document.body.classList.toggle('room',home)}
 /* the lettering on boards, trucks and shops is painted into pictures, so its typeface has to be there first */
 let type;const fonts=()=>type??=Promise.race([Promise.all([['900 90px "Noto Sans TC"',World.WORDS+Cars.LIST.map(c=>c.name).join('')+FOES.join('')+'極速車隊你'],['italic 800 90px "Barlow Condensed"','0123456789GTRK+.']].map(a=>document.fonts.load(...a))).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
@@ -300,7 +309,7 @@ const paint=()=>new Promise(r=>{requestAnimationFrame(()=>setTimeout(r))});
 /* full = with the film of the trucks. A second run on the same road goes straight to the container */
 async function start(full){
  if(!Cars.ready()||G.mode==='load')return;
- if(race.type==='rank')Lobby.raced();if(race.type==='long')long.drop();build(race.road,race.laps);grid();for(const k in keys)keys[k]=0;audio();document.activeElement?.blur();save();last.say=null;asked=ready=false;
+ if(race.type==='rank')Lobby.raced();if(race.type==='long')long.drop();build(race.road,race.laps);grid(forecast());for(const k in keys)keys[k]=0;audio();document.activeElement?.blur();save();last.say=null;asked=ready=false;
  G.mode='load';bar(.04);show();Pals.hello();await paint();await fonts();await View.enter(R,{track:race.road,look:R.look,rig:S.rig,small:touch},bar);plan();
  G.mode='film';if(race.type==='duel'&&Duel.dead)return Duel.gone();
  if(full!==true)skip();show();if(G.mode==='film')$('skip').focus({preventScroll:true})}
@@ -314,7 +323,7 @@ const long={due:0,key:()=>spot('speed-24h'),
  drop(){try{localStorage.removeItem(this.key())}catch{}}};
 /* an interrupted race is set up again. It waits until the player goes on */
 async function resume(q){
- race=q.race;build(race.road,race.laps);grid();R=q.R;plot();for(const k in keys)keys[k]=0;last.say=null;asked=ready=false;G.mode='load';bar(.04);show();Pals.hello();
+ race=q.race;build(race.road,race.laps);grid();R=q.R;R.wx??=[];plot();for(const k in keys)keys[k]=0;last.say=null;asked=ready=false;G.mode='load';bar(.04);show();Pals.hello();
  await paint();await fonts();await View.enter(R,{track:race.road,look:R.look,rig:S.rig,small:touch},bar);plan();G.was='race';G.mode='race';pause(true)}
 /* back in the lobby */
 const plain=()=>({type:'free',road:G.track,level:DIFF[G.diff][1],k:DIFF[G.diff][2],laps:0,nitro:false});
@@ -357,7 +366,7 @@ const now=()=>performance.now(),r=(v,k)=>{const f=10**k;return Math.round(v*f)/f
 const close=()=>{clearInterval(timer);line?.close();line=null;q=null;far=null;row=null;dead=0};
 async function open(w){
  close();q=w;n=0;at=0;phase=0;off=0;acc=0;trip=1e9;pings=0;go=0;born=now();skipped=0;
- race={type:'duel',road:w.road,laps:w.laps,even:w.even,host:w.host,foe:w.foe,level:1,k:1,nitro:w.even||S.take&&S.nitro>0,gift:w.even};
+ race={type:'duel',id:w.id,road:w.road,laps:w.laps,even:w.even,host:w.host,foe:w.foe,level:1,k:1,nitro:w.even||S.take&&S.nitro>0,gift:w.even};
  const mine=w;try{const l=await Net.line(w.id,w.foe.c);if(q!==mine){l.close();return}line=l;l.hear(hear);timer=setInterval(beat,60)}catch{dead=2}
  start(true)}
 /* every message is the whole state, so one that gets lost does no harm. k = my clock; e, w = the last clock heard from the other side and how long ago that was. From these both learn how far their clocks are apart */
@@ -426,10 +435,11 @@ let told=0;function board(dt){if((told-=dt)>0||Math.abs(near({d:0}))>1500)return
 function hud(dt){
  if($('hud').hidden)return;
  put('pN',rank());put('pA','/'+(R.cars.length+1));put('lN',LAPS>1?'第 '+Math.min(LAPS,R.lap)+' / '+LAPS+' 圈':'還有 '+(Math.max(0,LEN-Math.max(0,R.d))/1000).toFixed(1)+' 公里');put('tU',corner());put('tN',fmt(R.t));put('bN','本圈 '+fmt(R.lapT));put('sN',Math.round(R.v/MAX*300));map();
- if(R.hour!==undefined){put('cT',clockT(R.hour));const n=R.rain>.06?'rain':R.dim>.35?'cloud':R.hour<6||R.hour>=21.7?'night':'';if(last.moon!==n)$('clk').className='plate '+(last.moon=n);put('cW',R.rain>.06?'下雨':R.wet>.22?'路濕':R.dim>.35?'快下雨':'')}
+ const all=R.hour!==undefined,night=all?R.hour<6||R.hour>=21.7:!!T.night,n=(R.rain>.06?'rain':R.dim>.35?'cloud':night?'night':'')+(all?'':' bare'); // clock and weather, or the weather alone
+ if(all)put('cT',clockT(R.hour));if(last.moon!==n)$('clk').className='plate '+(last.moon=n);put('cW',R.rain>.06?'下雨':R.wet>.22?'路濕':R.dim>.35?(R.sky===1?'快下雨':'多雲'):all?'':night?'晴朗':'晴天');
  // two bars of nitro. The second one waits, dimmed, until the first is empty
  nosI[0].style.transform='scaleX('+(R.nb===2?R.nos:0).toFixed(3)+')';nosI[1].style.transform='scaleX('+(R.nb===2?1:R.nb?R.nos:0).toFixed(3)+')';const none=!R.nb;$('nos').className='bar'+(R.on?' on':'')+(R.nb===2?' two':none?' none':'');$('kN').classList.toggle('none',none);
- tyrI.style.transform='scaleX('+R.ty.toFixed(3)+')';const ask=can(),long=race.type==='long',bad=long&&R.rt!==suits(),to=bad?'換'+TYRE[1-R.rt]:'進站';$('tyr').className='bar'+(R.ty<.25?' low':R.ty<.5?' mid':R.rt?' wet':'')+(bad?' bad':'');put('tW',long?TYRE[R.rt]:'輪胎');$('pit').className=R.want||R.pit?'set':ask&&(R.ty<.45||bad)?'ask':'';$('pit').disabled=!ask;put('pB',R.pit?'進站中':R.want?'取消進站':ask?(touch?to:'P '+to):'不用再進站');
+ tyrI.style.transform='scaleX('+R.ty.toFixed(3)+')';const ask=can(),bad=ask&&R.rt!==suits(),to=bad?'換'+TYRE[1-R.rt]:'進站';$('tyr').className='bar'+(R.ty<.25?' low':R.ty<.5?' mid':R.rt?' wet':'')+(bad?' bad':'');put('tW',TYRE[R.rt]);$('pit').className=R.want||R.pit?'set':ask&&(R.ty<.45||bad)?'ask':'';$('pit').disabled=!ask;put('pB',R.pit?'進站中':R.want?'取消進站':ask?(touch?to:'P '+to):'不用再進站');
  put('big',G.mode==='count'||G.mode==='pause'&&G.was==='count'?(R.cnt<=3?String(Math.ceil(R.cnt)):''):G.mode==='race'&&R.cnt>0&&R.t<1.2?'GO':'');
  if(toastT>0&&(toastT-=dt)<=0)$('toast').style.opacity=0;
 }
@@ -476,8 +486,10 @@ function boot(saved){
  Account.open({note:t=>{if(G.mode==='menu'||G.mode==='done')Lobby.note(t)},changed(){if(G.mode==='menu'){Lobby.top();if(Lobby.at==='me'||Lobby.at==='friends')Lobby.draw()}},
   enter:(id,doc)=>cloud.enter(id,doc),leave(){Pals.stop();return cloud.leave()},flush:()=>Promise.all([Pals.stop(),cloud.flush()]),welcome:Pals.welcome,outside:Pals.outside});
  Pals.arrive();cloud.open();
- const picture=(dt,raw=dt)=>{const held=G.mode==='pause';if(race.type==='long'){R.hour=(DAY.from+passed())%24;if(G.mode==='race'){if((long.due-=raw)<0)long.put();R.flash=Math.max(0,(R.flash||0)-raw*2.4);if(R.rain>.7&&(storm-=raw)<0){storm=9+Math.random()*13;R.flash=1;thunder(.5+Math.random()*1.5,.5)}}}View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
- window.game={G,step,picture,get R(){return R},get S(){return S},get race(){return race},set race(v){race=v},start,skip,menu,keys,book,long,resume,LEN:()=>LEN,rank,keep,Duel,prep(o){race={...plain(),...o};build(race.road,race.laps);grid();G.mode='film'}}; // prep: a race without pictures, for tests
+ const picture=(dt,raw=dt)=>{const held=G.mode==='pause';if(race.type==='long'){R.hour=(DAY.from+passed())%24;if(G.mode==='race'&&(long.due-=raw)<0)long.put()}
+  if(R.wx.length&&G.mode==='race'){R.flash=Math.max(0,(R.flash||0)-raw*2.4);if(R.rain>.7&&(storm-=raw)<0){storm=9+Math.random()*13;R.flash=1;thunder(.5+Math.random()*1.5,.5)}}
+  View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
+ window.game={G,step,picture,get R(){return R},get S(){return S},get race(){return race},set race(v){race=v},start,skip,menu,keys,book,long,resume,LEN:()=>LEN,rank,keep,Duel,prep(o){race={...plain(),...o};build(race.road,race.laps);grid(forecast());G.mode='film'}}; // prep: a race without pictures, for tests
  let t0=performance.now();
  const tick=t=>{requestAnimationFrame(tick);if(innerWidth!==W||innerHeight!==H)size(); // some phones tell of a turn before they know their new size
   const raw=Math.max(0,(t-t0)/1000),dt=Math.min(race.type==='duel'?.5:.05,raw);t0=t;if(window.game.hold)return; // against a friend lost time has to be caught up

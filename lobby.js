@@ -30,6 +30,9 @@ function bottle(free){
  if(!S.nitro)return h('div',{cls:'line'},Art.icon('nitro'),h('span',{},'沒有氮氣了'),S.coins>=Store.NITRO[0].price?h('button',{type:'button',cls:'alt',k:'nbuy',on:()=>{Store.buyNitro(S,0);S.take=true;api.ding();keep();draw()}},'買一瓶 ',coins(Store.NITRO[0].price)):h('small',{},'金幣不夠買一瓶'));
  return h('label',{cls:'line sw'},h('input',{type:'checkbox',id:'take',checked:S.take,onchange:e=>{S.take=e.target.checked;keep()}}),Art.icon('nitro'),h('span',{},'帶氮氣上場'),h('small',{},'剩 '+S.nitro+' 瓶，用了才扣'))}
 
+/* what the sky may do in a race of n laps. Nobody can stop where there is only one */
+const sky=(n,both)=>h('p',{cls:'line'},Art.icon('rain'),h('span',{},(both?'兩邊天氣一樣，可能會下雨。':'天氣會變，可能會下雨。')+(n>1?'路濕了要進站換雨胎':'下雨就先裝好雨胎再出發')));
+
 /* ---------- the Google account ---------- */
 /* the way in: the button of Google, or where Google lets nobody sign in, a link to the page where it does. The progress goes along in the address, so that has to be fresh */
 function google(k,first){
@@ -85,7 +88,7 @@ friends:{title:'好友',draw(b,f){api.friends(b,f,{h,tabs,tile,mark,note,keep,dr
 free:{title:'一般場',draw(b,f){
  const r=api.TRACKS[api.G.track],q=api.best[r.id+api.G.diff];
  b.append(h('h3',{},'賽道'),h('div',{cls:'tiles three'},api.TRACKS.map((t,i)=>tile({k:'t-'+i,now:api.G.track===i,on:()=>{api.G.track=i;api.save();draw()}},h('i',{cls:'pic road',css:`background-image:url(img/${t.id}.jpg)`}),t.name,(t.len/1000).toFixed(1)+' 公里 '+t.laps+' 圈'))),
-  h('h3',{},'對手強度'),tabs(api.DIFF.map((d,i)=>[i,d[0]]),api.G.diff,i=>{api.G.diff=i;api.save();draw()}),bottle(),
+  h('h3',{},'對手強度'),tabs(api.DIFF.map((d,i)=>[i,d[0]]),api.G.diff,i=>{api.G.diff=i;api.save();draw()}),bottle(),sky(r.laps),
   h('p',{cls:'hint'},q?'最佳成績 '+api.fmt(q.t)+'，最快單圈 '+api.fmt(q.l):'這條賽道還沒有紀錄，來當第一個。'));
  f.append(h('button',{type:'button',cls:'go',k:'start',on:()=>api.start({type:'free',road:api.G.track,level:api.DIFF[api.G.diff][1],k:api.DIFF[api.G.diff][2],laps:0,nitro:S.take&&S.nitro>0})},'出發'))}},
 
@@ -104,7 +107,7 @@ rank:{title:'排位',draw(b,f){
  b.append(h('div',{cls:'tierbig'},Art.badge(t),h('div',{},h('b',{cls:'ink'},t.name),h('p',{},next?'再拿 '+(3-t.star)+' 顆星升上'+next.name:'最高段位，星星可以一直累積'))),
   h('div',{cls:'roadbig',css:`background-image:url(img/${r.id}.jpg)`},h('small',{},'系統抽到的賽道'),h('b',{},r.name),h('span',{},(r.len/1000).toFixed(1)+' 公里，'+r.laps+' 圈')),
   h('ul',{cls:'rules'},[['第 1 名','+2 星'],['第 2、3 名','+1 星'],['第 4、5 名','不變'],['第 6 名以後',S.rank.n<3?'不扣星':'-1 星']].map(([a,v])=>h('li',{},h('span',{},a),h('b',{},v)))),
-  bottle(),h('p',{cls:'hint'},'對手是電腦車手，段位越高越快。中途離開算最後一名。'));
+  bottle(),sky(r.laps),h('p',{cls:'hint'},'對手是電腦車手，段位越高越快。中途離開算最後一名。'));
  f.append(h('button',{type:'button',cls:'go',k:'start',on:()=>api.start({type:'rank',road:drawn(),level:t.level,k:1.2,laps:0,nitro:S.take&&S.nitro>0})},'出發'))}}
 };
 let road=null;const drawn=()=>road??=(()=>{const last=S.log.find(l=>l.m==='rank')?.r,l=api.TRACKS.map((t,i)=>i).filter(i=>api.TRACKS[i].id!==last);return l[Math.floor(Math.random()*l.length)]})(); // circuit of the next ranked race
@@ -185,5 +188,5 @@ function init(save,a){
  b.addEventListener('touchmove',e=>{if(press&&e.cancelable&&performance.now()-press.t>400)e.preventDefault()},{passive:false});addEventListener('contextmenu',e=>{if(press)e.preventDefault()}); // a finger never lies quite still: the list must not run away under it
  addEventListener('pointerdown',()=>spent=0,true);addEventListener('click',e=>{if(spent&&e.detail){spent=0;e.stopPropagation()}},true);
  top()}
-return{init,go,back,draw,top,hold,note,veil,bottle,google,scene,room,h,get at(){return at},get arg(){return arg},renew(s){S=s;top();if(VIEW[at])draw()},raced(){road=null}};
+return{init,go,back,draw,top,hold,note,veil,bottle,sky,google,scene,room,h,get at(){return at},get arg(){return arg},renew(s){S=s;top();if(VIEW[at])draw()},raced(){road=null}};
 })();
