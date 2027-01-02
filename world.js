@@ -230,10 +230,11 @@ let mat;
 let day=null; // the 24 hours: {dusk: what changes when it gets dark, homes, zones, ...}. null in every other race
 const shine=(m,v)=>{if(!day||!m.map)return m;m.emissive=new THREE.Color('#ffffff');m.emissiveMap=m.map;m.emissiveIntensity=0;day.dusk.push(k=>{m.emissiveIntensity=v*k});return m}; // a board that is lit when it gets dark
 /* a road that can get wet: dark, and where the water stands it mirrors the sky. day.wet = how wet, from 0 to 1 */
-const wetten=m=>{m.onBeforeCompile=q=>{q.uniforms.wet=day.wet;q.uniforms.pud=day.pud;q.uniforms.ink=day.ink;q.vertexShader=q.vertexShader.replace('void main() {','varying vec2 vW;\nvoid main() {').replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xz;');
- q.fragmentShader=q.fragmentShader.replace('void main() {','varying vec2 vW;uniform float wet,ink;uniform sampler2D pud;\nvoid main() {float water=0.;')
+const wetten=m=>{m.onBeforeCompile=q=>{q.uniforms.wet=day.wet;q.uniforms.pud=day.pud;q.uniforms.ink=day.ink;q.uniforms.glint=day.glint;q.vertexShader=q.vertexShader.replace('void main() {','varying vec2 vW;\nvoid main() {').replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xz;');
+ q.fragmentShader=q.fragmentShader.replace('void main() {','varying vec2 vW;uniform float wet,ink,glint;uniform sampler2D pud;\nvoid main() {float water=0.;')
   .replace('#include <color_fragment>','#include <color_fragment>\nif(wet>.001){float n=texture2D(pud,vW*.017).r*.62+texture2D(pud,vW.yx*.067+.3).r*.38;water=smoothstep(1.02-wet*.66,1.14-wet*.46,n);diffuseColor.rgb*=mix(1.,ink,wet)*mix(1.,.55,water);}')
-  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.34,.05,water),wet);')}};
+  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.34,.05,water),wet);')
+  .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=glint;')}};
 const puddleT=()=>{const n=256,v=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let s=0,k=.5;for(let o=0,f=4;o<5;o++,f*=2,k*=.5){const X=x/n*f,Y=y/n*f,i=Math.floor(X),j=Math.floor(Y),a=X-i,b=Y-j,h=(p,q)=>{const t=Math.sin(((p%f+f)%f)*127.1+((q%f+f)%f)*311.7+o*74.7)*43758.5453;return t-Math.floor(t)},e=a*a*(3-2*a),g=b*b*(3-2*b);s+=k*lerp(lerp(h(i,j),h(i+1,j),e),lerp(h(i,j+1),h(i+1,j+1),e),g)}v[y*n+x]=s}
  const r=[...v].sort((a,b)=>a-b),lo=r[Math.floor(n*n*.03)],hi=r[Math.floor(n*n*.97)],t=tex(n,n,g=>{const q=g.createImageData(n,n);for(let i=0;i<n*n;i++){const c=255*clamp((v[i]-lo)/(hi-lo),0,1);q.data[i*4]=q.data[i*4+1]=q.data[i*4+2]=c;q.data[i*4+3]=255}g.putImageData(q,0,0)});t.colorSpace=THREE.NoColorSpace;return t};
 function materials(){
@@ -252,7 +253,7 @@ function materials(){
   crowd:L({map:crowdT(),vertexColors:true,alphaTest:.4,side:2}),fence:new THREE.MeshBasicMaterial({map:fenceT(),transparent:true,depthWrite:false,side:2,alphaTest:.05,opacity:T.night?.3:.55,color:T.night?'#7d8ea8':'#dfe6ea'}),
   signs:new THREE[T.night?'MeshBasicMaterial':'MeshLambertMaterial']({map:signsT(),vertexColors:true}),chev:new THREE[T.night?'MeshBasicMaterial':'MeshLambertMaterial']({map:chevT(),vertexColors:true}),team:new THREE[T.night?'MeshBasicMaterial':'MeshLambertMaterial']({map:teamT(),vertexColors:true}),
   gravel:L({map:gravelT(),vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})};
- if(day){day.wet={value:0};day.ink={value:.5};day.pud={value:puddleT()};wetten(mat.road);wetten(mat.tar);mat.road.addEventListener('dispose',()=>day?.pud.value.dispose());
+ if(day){day.wet={value:0};day.ink={value:.5};day.glint={value:1};day.pud={value:puddleT()};wetten(mat.road);wetten(mat.tar);mat.road.addEventListener('dispose',()=>day?.pud.value.dispose());
   for(const[k,v]of[['ads',.42],['signs',.7],['chev',.6],['team',.8],['crowd',.09]])shine(mat[k],v);
   mat.pane=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,toneMapped:false});mat.cat=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   const a=new THREE.Color('#dfe6ea'),b=new THREE.Color('#2c3442');day.dusk.push(k=>{mat.fence.color.copy(a).lerp(b,k);mat.fence.opacity=lerp(.55,.34,k);mat.pane.opacity=ss(.1,.8,k);mat.cat.color.setScalar(lerp(.3,1,k))})}
@@ -607,6 +608,7 @@ function wholeDay(R,small){
  const light=(r,c=0,rain=0)=>{let i=0;while(i<rows.length-2&&r>=rows[i+1][0])i++;const a=rows[i],b=rows[i+1],t=clamp((r-a[0])/(b[0]-a[0]),0,1);for(let k=1;k<a.length;k++)now[k]=Array.isArray(a[k])?mixc(a[k],b[k],t):lerp(a[k],b[k],t);
   if(c>0){const n=now[19];for(const[k,g]of GLOOM)now[k]=grey(now[k],g*(1+.35*n),c*(1-.38*n));now[2]*=1-.88*c;now[5]*=1-.1*c;now[8]=lerp(now[8],76,c)+rain*78;now[16]*=1-.96*c;now[17]=lerp(now[17],.08,c);now[18]*=1-c;now[19]=Math.max(now[19],.3*c+.16*rain);now[20]=lerp(now[20],Math.max(.5,now[20]),c)}u.gl.value=c;
   const s=sunAt((r+16)%24),m=moonAt(r),moon=r>MOON[0]&&r<MOON[1],to=(v,e,z)=>v.set(Math.cos(e)*Math.cos(z),Math.sin(e),Math.cos(e)*Math.sin(z));to(u.s.value,s.e,s.a);to(u.mv.value,m.e,m.a);moon?L.dir.copy(u.mv.value):to(L.dir,Math.max(.02,s.e),s.a);u.e.value.copy(L.dir);
+  day.glint.value=moon?1:lerp(.16,1,ss(.04,.4,s.e)); // a sun just above the ground, cut by the trees, would look like small fires on the road
   RGB(L.col,now[1]);L.int=now[2];RGB(L.sky,now[3]);RGB(L.ground,now[4]);L.hint=now[5];RGB(L.haze,now[6]);RGB(L.far,now[7]);L.dens=now[8]*1e-5;L.lamps=now[19];L.car=now[20];
   for(const[k,j]of[['a',9],['b',10],['h',11],['aw',12],['cl',13],['cd',14],['gc',15]])u[k].value.set(...now[j]);u.gs.value=now[16];u.cov.value=now[17];u.st.value=now[18];u.mo.value=ss(5.6,7,r)*ss(14.2,13,r)*(1-.97*c);u.ro.value=r*.006;
   u.ec.value.set(L.col.r,L.col.g,L.col.b);u.ek.value=lerp(1.25,1.6,L.lamps);u.sp.value=moon?1.5*L.int:7.2*L.int};
