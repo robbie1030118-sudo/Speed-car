@@ -229,6 +229,13 @@ function terrain(){
 let mat;
 let day=null; // the 24 hours: {dusk: what changes when it gets dark, homes, zones, ...}. null in every other race
 const shine=(m,v)=>{if(!day||!m.map)return m;m.emissive=new THREE.Color('#ffffff');m.emissiveMap=m.map;m.emissiveIntensity=0;day.dusk.push(k=>{m.emissiveIntensity=v*k});return m}; // a board that is lit when it gets dark
+/* a road that can get wet: dark, and where the water stands it mirrors the sky. day.wet = how wet, from 0 to 1 */
+const wetten=m=>{m.onBeforeCompile=q=>{q.uniforms.wet=day.wet;q.uniforms.pud=day.pud;q.uniforms.ink=day.ink;q.vertexShader=q.vertexShader.replace('void main() {','varying vec2 vW;\nvoid main() {').replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xz;');
+ q.fragmentShader=q.fragmentShader.replace('void main() {','varying vec2 vW;uniform float wet,ink;uniform sampler2D pud;\nvoid main() {float water=0.;')
+  .replace('#include <color_fragment>','#include <color_fragment>\nif(wet>.001){float n=texture2D(pud,vW*.017).r*.62+texture2D(pud,vW.yx*.067+.3).r*.38;water=smoothstep(1.02-wet*.66,1.14-wet*.46,n);diffuseColor.rgb*=mix(1.,ink,wet)*mix(1.,.55,water);}')
+  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,mix(.34,.05,water),wet);')}};
+const puddleT=()=>{const n=256,v=new Float32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++){let s=0,k=.5;for(let o=0,f=4;o<5;o++,f*=2,k*=.5){const X=x/n*f,Y=y/n*f,i=Math.floor(X),j=Math.floor(Y),a=X-i,b=Y-j,h=(p,q)=>{const t=Math.sin(((p%f+f)%f)*127.1+((q%f+f)%f)*311.7+o*74.7)*43758.5453;return t-Math.floor(t)},e=a*a*(3-2*a),g=b*b*(3-2*b);s+=k*lerp(lerp(h(i,j),h(i+1,j),e),lerp(h(i,j+1),h(i+1,j+1),e),g)}v[y*n+x]=s}
+ const r=[...v].sort((a,b)=>a-b),lo=r[Math.floor(n*n*.03)],hi=r[Math.floor(n*n*.97)],t=tex(n,n,g=>{const q=g.createImageData(n,n);for(let i=0;i<n*n;i++){const c=255*clamp((v[i]-lo)/(hi-lo),0,1);q.data[i*4]=q.data[i*4+1]=q.data[i*4+2]=c;q.data[i*4+3]=255}g.putImageData(q,0,0)});t.colorSpace=THREE.NoColorSpace;return t};
 function materials(){
  const L=o=>new THREE.MeshLambertMaterial(o),S=o=>new THREE.MeshStandardMaterial(o),paint={polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2};
  const wild=tex(512,512,canopy.green),ground=L({map:tex(512,512,soil[T.id==='bay'?'pave':'grass']),vertexColors:true});
@@ -245,7 +252,8 @@ function materials(){
   crowd:L({map:crowdT(),vertexColors:true,alphaTest:.4,side:2}),fence:new THREE.MeshBasicMaterial({map:fenceT(),transparent:true,depthWrite:false,side:2,alphaTest:.05,opacity:T.night?.3:.55,color:T.night?'#7d8ea8':'#dfe6ea'}),
   signs:new THREE[T.night?'MeshBasicMaterial':'MeshLambertMaterial']({map:signsT(),vertexColors:true}),chev:new THREE[T.night?'MeshBasicMaterial':'MeshLambertMaterial']({map:chevT(),vertexColors:true}),team:new THREE[T.night?'MeshBasicMaterial':'MeshLambertMaterial']({map:teamT(),vertexColors:true}),
   gravel:L({map:gravelT(),vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})};
- if(day){for(const[k,v]of[['ads',.42],['signs',.7],['chev',.6],['team',.8],['crowd',.09]])shine(mat[k],v);
+ if(day){day.wet={value:0};day.ink={value:.5};day.pud={value:puddleT()};wetten(mat.road);wetten(mat.tar);mat.road.addEventListener('dispose',()=>day?.pud.value.dispose());
+  for(const[k,v]of[['ads',.42],['signs',.7],['chev',.6],['team',.8],['crowd',.09]])shine(mat[k],v);
   mat.pane=new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,toneMapped:false});mat.cat=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
   const a=new THREE.Color('#dfe6ea'),b=new THREE.Color('#2c3442');day.dusk.push(k=>{mat.fence.color.copy(a).lerp(b,k);mat.fence.opacity=lerp(.55,.34,k);mat.pane.opacity=ss(.1,.8,k);mat.cat.color.setScalar(lerp(.3,1,k))})}
 }
@@ -581,35 +589,40 @@ function wholeDay(R,small){
  {const m=full({o:{value:TRACKS.indexOf(T)*7.3+2}},`precision highp float;varying vec2 vUv;uniform float o;${NOISE}
   void main(){${DOME}float y=max(D.y,0.);vec2 p=D.xz/(y+.13)*1.25+o;float f=B(p);gl_FragColor=vec4(f,B(p+vec2(.16,0.))-f,B(p+vec2(0.,.16))-f,smoothstep(.5,.9,B(p*vec2(.35,1.3)+9.))*smoothstep(.05,.3,y));}`);paint(m,clouds);m.dispose()}
  // the dome. Its colours are worked out anew in every picture, only the shape of the clouds comes from the painting: thickness, its slope in two directions, high haze
- const u={t:{value:clouds.texture},a:v3(),b:v3(),h:v3(),aw:v3(),cl:v3(),cd:v3(),gc:v3(),s:v3(),e:v3(),mv:v3(),ec:v3(),gs:{value:1},cov:{value:.5},st:{value:0},mo:{value:0},ro:{value:0},ek:{value:1},sp:{value:0}},g=domeGeo();
- const mk=f=>new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:false,depthTest:false,fog:false,uniforms:u,vertexShader:'varying vec2 vUv;varying vec3 P;void main(){vUv=uv;P=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`precision highp float;varying vec2 vUv;varying vec3 P;uniform sampler2D t;uniform vec3 a,b,h,aw,cl,cd,gc,s,e,mv,ec;uniform float gs,cov,st,mo,ro,ek,sp;${NOISE}
+ const u={t:{value:clouds.texture},a:v3(),b:v3(),h:v3(),aw:v3(),cl:v3(),cd:v3(),gc:v3(),s:v3(),e:v3(),mv:v3(),ec:v3(),gs:{value:1},gl:{value:0},fl:{value:0},cov:{value:.5},st:{value:0},mo:{value:0},ro:{value:0},ek:{value:1},sp:{value:0}},g=domeGeo();
+ const mk=f=>new THREE.ShaderMaterial({side:THREE.DoubleSide,depthWrite:false,depthTest:false,fog:false,uniforms:u,vertexShader:'varying vec2 vUv;varying vec3 P;void main(){vUv=uv;P=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`precision highp float;varying vec2 vUv;varying vec3 P;uniform sampler2D t;uniform vec3 a,b,h,aw,cl,cd,gc,s,e,mv,ec;uniform float gs,gl,fl,cov,st,mo,ro,ek,sp;${NOISE}
   void main(){vec3 D=normalize(P);float y=max(D.y,0.),gg=smoothstep(-.4,.95,dot(normalize(D.xz),normalize(s.xz))),q=max(dot(D,s),0.),m=max(dot(D,mv),0.);vec3 k=mix(mix(aw,h,gg),b,smoothstep(0.,mix(.2,.3,gg),y));k=mix(k,a,smoothstep(.16,.85,y));
    vec4 n=texture2D(t,vec2(vUv.x+ro,vUv.y));float w=smoothstep(cov,cov+.26,n.x)*smoothstep(.015,.14,y),c=cos(ro*6.2831853),i=sin(ro*6.2831853),l=clamp(.72-dot(n.yz,vec2(e.x*c-e.z*i,e.x*i+e.z*c))*3.2,0.,1.);
    if(st>.001){float el=asin(clamp(D.y,-1.,1.)),band=exp(-pow(dot(D,vec3(.52,.5,-.69))*3.4,2.))*(.25+.9*n.x);vec2 r=vUv*vec2(900.,276.),id=floor(r),f=fract(r)-.5-(vec2(H(id+7.),H(id+11.))-.5)*.6;f*=vec2(.4*cos(el),140.*sqrt(max(vUv.y,.01))/276.);
     float on=step(1.-.02-band*.03,H(id)),z=.05+.07*pow(H(id+5.),3.);k+=mix(vec3(.75,.85,1.),vec3(1.,.9,.72),H(id+9.))*on*smoothstep(z,z*.35,length(f))*(.35+.65*H(id+3.))*smoothstep(.02,.2,y)*st;k+=vec3(.075,.08,.12)*band*st*smoothstep(.02,.3,y);}
    k+=gc*gs*(pow(q,6.)*.10+pow(q,60.)*.22+pow(q,900.)*.7);k=mix(k,min(vec3(1.),gc*.35+.72),smoothstep(.99968,.9999,q)*min(1.,gs));
    if(mo>.001){k+=vec3(.3,.34,.45)*(pow(m,160.)*.34+pow(m,2400.)*.5)*mo;k=mix(k,vec3(.97,.95,.88)*(.8+.2*N((D.xz-mv.xz)*190.+4.)),smoothstep(.99982,.99989,m)*mo);}
-   vec3 o=mix(cd,cl,l)+gc*gs*(pow(q,8.)*.24+gg*smoothstep(.55,.04,y)*.16*l)+vec3(.2,.24,.34)*pow(m,24.)*.5*mo;k=mix(k,o,w*.92);k=mix(k,mix(cl,o,.4),n.w*.26*(1.-st*.8));
+   vec3 o=mix(cd,cl,l)+gc*gs*(pow(q,8.)*.24+gg*smoothstep(.55,.04,y)*.16*l)+vec3(.2,.24,.34)*pow(m,24.)*.5*mo;o*=1.-gl*.42*smoothstep(.36,.7,n.x);k=mix(k,o,w*mix(.92,1.,gl));k=mix(k,mix(cl,o,.4),n.w*.26*(1.-st*.8)*(1.-gl));k+=fl*vec3(.5,.55,.7)*(.25+w*n.x)*smoothstep(-.1,.3,y);
    ${f}gl_FragColor=vec4(k+(H(gl_FragCoord.xy*.37)-.5)/255.,1.);}`});
  const dome=new THREE.Mesh(g,mk(''));dome.scale.setScalar(900);dome.frustumCulled=false;dome.renderOrder=-100;
  // the light of an hour
  const hex=s=>{const n=parseInt(s.slice(1),16);return[(n>>16)/255,(n>>8&255)/255,(n&255)/255]},rows=HOURS.map(r=>r.map(v=>typeof v==='string'?hex(v):v)),now=[],col=()=>new THREE.Color(),RGB=(c,v)=>c.setRGB(v[0],v[1],v[2],THREE.SRGBColorSpace),
+  lum=v=>v[0]*.3+v[1]*.59+v[2]*.11,grey=(v,k,c)=>{const g=lum(v)*k;return[lerp(v[0],g*.93,c),lerp(v[1],g*.985,c),lerp(v[2],g*1.07,c)]},GLOOM=[[3,.94],[4,.8],[6,.68],[7,.66],[9,.98],[10,.72],[11,.66],[12,.64],[13,.6],[14,.56]], // what clouds make of a colour: how bright its grey is
   L={dir:new THREE.Vector3(),col:col(),int:0,sky:col(),ground:col(),hint:0,haze:col(),far:col(),dens:0,lamps:0,car:.4,sun:u.s.value};
- const light=r=>{let i=0;while(i<rows.length-2&&r>=rows[i+1][0])i++;const a=rows[i],b=rows[i+1],t=clamp((r-a[0])/(b[0]-a[0]),0,1);for(let k=1;k<a.length;k++)now[k]=Array.isArray(a[k])?mixc(a[k],b[k],t):lerp(a[k],b[k],t);
+ const light=(r,c=0,rain=0)=>{let i=0;while(i<rows.length-2&&r>=rows[i+1][0])i++;const a=rows[i],b=rows[i+1],t=clamp((r-a[0])/(b[0]-a[0]),0,1);for(let k=1;k<a.length;k++)now[k]=Array.isArray(a[k])?mixc(a[k],b[k],t):lerp(a[k],b[k],t);
+  if(c>0){const n=now[19];for(const[k,g]of GLOOM)now[k]=grey(now[k],g*(1+.35*n),c*(1-.38*n));now[2]*=1-.88*c;now[5]*=1-.1*c;now[8]=lerp(now[8],76,c)+rain*78;now[16]*=1-.96*c;now[17]=lerp(now[17],.08,c);now[18]*=1-c;now[19]=Math.max(now[19],.3*c+.16*rain);now[20]=lerp(now[20],Math.max(.5,now[20]),c)}u.gl.value=c;
   const s=sunAt((r+16)%24),m=moonAt(r),moon=r>MOON[0]&&r<MOON[1],to=(v,e,z)=>v.set(Math.cos(e)*Math.cos(z),Math.sin(e),Math.cos(e)*Math.sin(z));to(u.s.value,s.e,s.a);to(u.mv.value,m.e,m.a);moon?L.dir.copy(u.mv.value):to(L.dir,Math.max(.02,s.e),s.a);u.e.value.copy(L.dir);
   RGB(L.col,now[1]);L.int=now[2];RGB(L.sky,now[3]);RGB(L.ground,now[4]);L.hint=now[5];RGB(L.haze,now[6]);RGB(L.far,now[7]);L.dens=now[8]*1e-5;L.lamps=now[19];L.car=now[20];
-  for(const[k,j]of[['a',9],['b',10],['h',11],['aw',12],['cl',13],['cd',14],['gc',15]])u[k].value.set(...now[j]);u.gs.value=now[16];u.cov.value=now[17];u.st.value=now[18];u.mo.value=ss(5.6,7,r)*ss(14.2,13,r);u.ro.value=r*.006;
+  for(const[k,j]of[['a',9],['b',10],['h',11],['aw',12],['cl',13],['cd',14],['gc',15]])u[k].value.set(...now[j]);u.gs.value=now[16];u.cov.value=now[17];u.st.value=now[18];u.mo.value=ss(5.6,7,r)*ss(14.2,13,r)*(1-.97*c);u.ro.value=r*.006;
   u.ec.value.set(L.col.r,L.col.g,L.col.b);u.ek.value=lerp(1.25,1.6,L.lamps);u.sp.value=moon?1.5*L.int:7.2*L.int};
  // reflections: the sky in linear light, the sun or the moon, the ground, and lamps at night
  const es=new THREE.Scene(),ed=new THREE.Mesh(g,mk('k=pow(max(k,0.),vec3(2.2))*ek+ec*sp*smoothstep(.992,.999,dot(D,e));'));ed.scale.setScalar(60);es.add(ed);const gr=new THREE.Mesh(new THREE.CircleGeometry(60,32),new THREE.MeshBasicMaterial());gr.rotation.x=-Math.PI/2;gr.position.y=-3;es.add(gr);
  const cards=[];for(let i=0;i<20;i++){const a=i/20*TAU,c=new THREE.Color(['#ffd08a','#dfe9ff','#ffe6c0','#ffb070'][i%4]).multiplyScalar(i%3?2.2:4.4),b=new THREE.Mesh(new THREE.PlaneGeometry(i%3?2:5,i%3?4:1.6),new THREE.MeshBasicMaterial({side:2}));b.position.set(Math.cos(a)*24,2+(i*7%5)*2,Math.sin(a)*24);b.lookAt(0,2,0);es.add(b);cards.push([b.material,c])}
- const pm=new THREE.PMREMGenerator(R),day1=new THREE.Color('#4d5a40'),night=new THREE.Color('#10131a'),envs=MIRROR.map(r=>{light(r);gr.material.color.copy(day1).lerp(night,L.lamps);for(const[m,c]of cards)m.color.copy(c).multiplyScalar(L.lamps);return pm.fromScene(es,.015,.1,200)});pm.dispose();
+ // one picture of each hour, one of a covered sky, and one of nothing but lamps. Added up they give what the cars mirror; the wet road mirrors the sky alone
+ const pm=new THREE.PMREMGenerator(R),day1=new THREE.Color('#4d5a40'),night=new THREE.Color('#10131a'),shot=()=>pm.fromScene(es,.015,.1,200),lit=on=>{for(const[m,c]of cards){m.color.copy(c);m.visible=on}ed.visible=gr.visible=!on};lit(false);
+ const envs=MIRROR.map(r=>{light(r);gr.material.color.copy(day1).lerp(night,L.lamps);return shot()});light(20,1);gr.material.color.set('#3c4043');const dull=shot(),dull0=lum(now[10]);lit(true);const bulbs=shot();pm.dispose();
  for(const o of es.children){if(o!==ed)o.geometry.dispose();o.material.dispose()}
- // two of them mixed are what the cars and the road mirror
- const e0=envs[0],out=new THREE.WebGLRenderTarget(e0.width,e0.height,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});out.texture.mapping=THREE.CubeUVReflectionMapping;
- const mix=full({A:{value:null},B:{value:null},k:{value:0}},'varying vec2 vUv;uniform sampler2D A,B;uniform float k;void main(){gl_FragColor=mix(texture2D(A,vUv),texture2D(B,vUv),k);}');let last=-9,lamp0=-9;
- return{dome,env:out.texture,own:[clouds,out,...envs,mix,q.geometry],light:L,set(h){const r=((h-16)%24+24)%24;light(r);
-  if(Math.abs(r-last)>.008){last=r;let i=MIRROR.length-1;while(MIRROR[i]>r)i--;const a=MIRROR[i],b=MIRROR[i+1]??24;mix.uniforms.A.value=envs[i].texture;mix.uniforms.B.value=envs[(i+1)%envs.length].texture;mix.uniforms.k.value=clamp((r-a)/(b-a),0,1);paint(mix,out)}
+ // mixed for the hour: one for the cars, one for the road
+ const e0=envs[0],blend=()=>{const t=new THREE.WebGLRenderTarget(e0.width,e0.height,{type:THREE.HalfFloatType,depthBuffer:false,generateMipmaps:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});t.texture.mapping=THREE.CubeUVReflectionMapping;return t},out=blend(),low=blend();mat.road.envMap=mat.tar.envMap=low.texture;
+ const mix=full({A:{value:null},B:{value:null},k:{value:0},C:{value:dull.texture},c:{value:0},g:{value:1},D:{value:bulbs.texture},l:{value:0}},'varying vec2 vUv;uniform sampler2D A,B,C,D;uniform float k,c,g,l;void main(){vec4 n=mix(texture2D(A,vUv),texture2D(B,vUv),k);if(c>0.)n=mix(n,texture2D(C,vUv)*g,c);if(l>0.)n.rgb+=texture2D(D,vUv).rgb*l;gl_FragColor=n;}');let last=-9,lamp0=-9,dim0=0,wet0=-1;
+ return{dome,env:out.texture,own:[clouds,out,low,dull,bulbs,...envs,mix,q.geometry],light:L,set(h,s={}){const r=((h-16)%24+24)%24,c=s.dim||0,w=s.wet||0;light(r,c,s.rain||0);u.fl.value=L.flash=s.flash||0;
+  day.ink.value=lerp(.5,.8,L.lamps);if(Math.abs(w-wet0)>.002){wet0=w;day.wet.value=w;mat.road.envMapIntensity=lerp(.32,.74,w);mat.tar.envMapIntensity=lerp(.3,.7,w);mat.rub.opacity=.4*(1-.5*w)}
+  if(Math.abs(r-last)>.008||Math.abs(c-dim0)>.004){last=r;dim0=c;mix.uniforms.c.value=c*.94;mix.uniforms.g.value=(lum(now[10])/dull0)**2.2;let i=MIRROR.length-1;while(MIRROR[i]>r)i--;const a=MIRROR[i],b=MIRROR[i+1]??24;mix.uniforms.A.value=envs[i].texture;mix.uniforms.B.value=envs[(i+1)%envs.length].texture;mix.uniforms.k.value=clamp((r-a)/(b-a),0,1);mix.uniforms.l.value=0;paint(mix,low);mix.uniforms.l.value=L.lamps;paint(mix,out)}
   if(Math.abs(L.lamps-lamp0)>.002){lamp0=L.lamps;for(const f of day.dusk)f(lamp0)}return L}}}
 
 

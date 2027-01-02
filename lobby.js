@@ -94,7 +94,7 @@ long:{title:'耐力賽',up:'mode',draw(b,f){ // the 24 hours: first the race tha
  if(q){const s=q.R,lap=Math.min(n,s.lap);b.append(big('利曼 24 小時，還沒跑完','第 '+lap+' 圈，一共 '+n+' 圈'),
    h('dl',{cls:'facts'},[['比賽裡的時間',api.clock(s.hour)],['名次','第 '+(1+s.cars.filter(o=>o.fin||o.d>s.d).length)+' 名'],['已經跑了',api.fmt(s.t)],['輪胎','剩 '+Math.round(s.ty*100)+'%'],['車',Cars.LIST[Cars.read(s.look).id].name],['對手',api.DIFF[q.race.diff]?.[0]||'']].map(([a,v])=>h('div',{},h('dt',{},a),h('dd',{},v)))),h('p',{cls:'hint'},'從停下來的地方接著跑。'));
   f.append(h('button',{type:'button',cls:'go',k:'start',on:()=>api.resume()},'接著跑'),h('button',{type:'button',cls:'alt',k:'fresh',on:()=>{arg={fresh:true};draw(true)}},'重新開始'));return}
- b.append(big('利曼 24 小時',Math.round(r.len*n/1000)+' 公里，'+n+' 圈'),h('ul',{cls:'rules one'},[['白天到黑夜','下午 4 點開到隔天下午 4 點'],['輪胎','一組大約跑 4 圈，要進站換'],['要多久','大約 20 到 45 分鐘，看你的車'],['中途離開','會存進度，可以接著跑']].map(([a,v])=>h('li',{},h('span',{},a),h('b',{},v)))),
+ b.append(big('利曼 24 小時',Math.round(r.len*n/1000)+' 公里，'+n+' 圈'),h('ul',{cls:'rules one'},[['白天到黑夜','下午 4 點開到隔天下午 4 點'],['天氣','隨機下雨，路濕了要換雨胎'],['輪胎','一組大約跑 4 圈，要進站換'],['要多久','大約 20 到 45 分鐘，看你的車'],['中途離開','會存進度，可以接著跑']].map(([a,v])=>h('li',{},h('span',{},a),h('b',{},v)))),
   h('h3',{},'對手強度'),tabs(api.DIFF.map((d,i)=>[i,d[0]]),api.G.diff,i=>{api.G.diff=i;api.save();draw()}),bottle(),
   h('p',{cls:'hint'},arg.fresh&&api.long.get()?'按出發就從頭開始，上次的進度會不見。':old?'最佳成績 '+api.fmt(old.t)+'，最快單圈 '+api.fmt(old.l):'還沒有紀錄。跑完 10 圈，金幣很多！'));
  f.append(h('button',{type:'button',cls:'go',k:'start',on:()=>api.start({type:'long',road:api.DAY.road,level:api.DIFF[api.G.diff][1],k:api.DIFF[api.G.diff][2],diff:api.G.diff,laps:n,nitro:S.take&&S.nitro>0})},'出發'))}},

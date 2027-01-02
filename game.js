@@ -24,6 +24,13 @@ let race={type:'free',road:0,level:DIFF[1][1],k:1,laps:0,nitro:false};
 /* the 24 hours: ten laps of the longest day circuit. from = hour of the start, set = laps a set of tyres lasts, turn = laps between two stops of a rival, say = what is told at which hour */
 const DAY={road:TRACKS.findIndex(t=>t.id==='lm'),laps:10,from:16,set:4.2,turn:3,say:[[20.6,'太陽快下山了'],[22.2,'天黑了，車燈打開'],[24,'半夜 12 點，還在跑！'],[29.9,'天亮了！'],[36,'中午 12 點，還有 4 小時']]};
 const passed=()=>24*clamp(R.d/(LAPS*LEN),0,1); // hours since the start: they pass with the distance, so that the last one ends at the finish line
+/* the weather of the 24 hours. Every race draws its own showers: [start, end, strength], in hours since the start. They begin on the way round, and never so late that nobody can come in for rain tyres any more.
+   Clouds, rain and the water on the road follow from the hour alone: a race that goes on later finds its weather again, and the pit crew can look ahead */
+function showers(r=Math.random){const l=[],lap=24/DAY.laps,u=(a,b)=>a+(b-a)*r(),two=v=>Math.round(v*100)/100;let n=[0,0,1,1,2][Math.floor(r()*5)];
+ while(n<DAY.laps-1){const a=n+u(.3,.75),b=a+u(1.35,1.95);l.push([two(a*lap),two(b*lap),two(u(.5,1))]);n=Math.floor(b+u(1.3,3.2))}return l}
+const most=f=>R.wx?R.wx.reduce((m,[a,b,w])=>Math.max(m,f(a,b,w)),0):0;
+const rainAt=h=>most((a,b,w)=>w*soft(a,a+.3,h)*(1-soft(b-.4,b,h))),cloudAt=h=>most((a,b,w)=>(.64+.36*w)*soft(a-1.2,a-.05,h)*(1-soft(b-.1,b+1.1,h))),waterAt=h=>most((a,b,w)=>Math.min(1,.6+.5*w)*soft(a+.04,a+.55,h)*(1-soft(b-.15,b+1.2,h)));
+const suits=()=>race.type==='long'&&waterAt(passed()+.55)>.3?1:0; // tyres the crew puts on now: 1 = rain tyres
 const take=o=>{if(Number.isInteger(o.diff))G.diff=clamp(o.diff,0,2);if(typeof o.sound==='boolean')G.sound=o.sound;G.track=Math.max(0,TRACKS.findIndex(t=>t.id===o.trk))};
 const mine=()=>({trk:TRACKS[G.track].id,car:S.car,rig:S.rig,diff:G.diff,sound:G.sound});
 const SAVE=6; // version of a race that is put away to go on later; older ones know nothing of the life of a set of tyres
@@ -82,11 +89,11 @@ function grid(){
  const car=S.car,kit=S.kit[car]||{},look=Cars.word(car,kit),duel=race.type==='duel',long=race.type==='long',lvl=race.level,pits=LAPS>1?1:0,o=[];
  const place=i=>({d:-6-7.5*i,x:i%2?-.45:.45}),when=long?[2,3,4,3,2,4,3]:LAPS>2?[1,2,1,2,2,1,2]:[1,1,0,1,1,0,1]; // lap after which a rival stops for tyres
  const field=mix(Cars.LIST.map((c,i)=>i).filter(i=>i!==car)).slice(0,7),spare=[0,1,2,3,4,5,6,7].filter(i=>i!==car&&!field.includes(i)),box=i=>i<8?i:spare.shift(); // other rivals every time. The first eight cars have a garage of their own, the rest move into the free ones
- const foe=(name,look,box,q,i,more)=>({name,id:Cars.read(look).id,look:String(look),box,col:Cars.hue(look),foe:1,len:LONG,d:q.d,x:q.x,tx:q.x,lv:0,slot:q.d,sx:q.x,s:0,v:0,top:MAX*(lvl||1)*(1-i*.016),fin:0,pd:0,row:7-i,ty:1,pit:0,go:0,wait:0,py:0,stop:pits*when[i],turn:long?DAY.turn:0,halt:3+(i*5%7)*.2,...more});
+ const foe=(name,look,box,q,i,more)=>({name,id:Cars.read(look).id,look:String(look),box,col:Cars.hue(look),foe:1,len:LONG,d:q.d,x:q.x,tx:q.x,lv:0,slot:q.d,sx:q.x,s:0,v:0,top:MAX*(lvl||1)*(1-i*.016),fin:0,pd:0,row:7-i,ty:1,rt:0,bold:i%4===2?1:0,far:70+i*5%7*30,beat:.72+i*3%7*.07,pit:0,go:0,wait:0,py:0,stop:pits*when[i],turn:long?DAY.turn:0,halt:3+(i*5%7)*.2,...more});
  if(duel)o.push(foe(race.foe.n,race.foe.look,race.host?1:0,{d:-6,x:race.host?-.45:.45},0,{net:1,rig:race.foe.rig,board:race.foe.n,stop:0,halt:View.HALT,dr:0,on:0}));
  else FOES.forEach((name,i)=>o.push(foe(name,field[i],box(field[i]),place(i),i)));
  const q=duel?{d:-6,x:race.host?.45:-.45}:place(7),p=duel&&race.even?Store.EVEN:Store.perf(car,kit);
- R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,life:(long?DAY.set:.62*LAPS)*LEN,...(long?{hour:DAY.from,told:0}:{}),ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
+ R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,life:(long?DAY.set:.62*LAPS)*LEN,...(long?{hour:DAY.from,told:0,wx:showers(),sky:0}:{}),rain:0,wet:0,dim:0,rt:0,ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
  plot();
 }
 const plot=()=>{ways=[...R.cars.filter(o=>o.foe),R].map((o,i)=>World.way(i,{d:o.slot,x:o.sx*HW}))};
@@ -122,23 +129,37 @@ const IN=-285,LATE=-212; // from here to here the turn into the pits can still b
 const nextIn=()=>R.d<0?1:Math.floor(R.d/LEN)+1+(since(R.d)<0&&since(R.d)>LATE?1:0); // lap at whose end the pit entry comes next
 const free=()=>!!R.pits&&!R.pit&&!R.fin,can=()=>free()&&nextIn()<LAPS;
 function stop(o,id,dt,all){
- if(o.pit===2){o.v=0;o.braking=1;o.wait-=dt;if(o.wait<=0&&!all.some(q=>q!==o&&(q.pit&1)&&gap(q,o)>-17&&gap(q,o)<6&&Math.abs(q.x)<2.3)){o.pit=3;o.ty=1}return} // leave when the lane is clear
+ if(o.pit===2){o.v=0;o.braking=1;o.wait-=dt;if(o.wait<=0&&!all.some(q=>q!==o&&(q.pit&1)&&gap(q,o)>-17&&gap(q,o)<6&&Math.abs(q.x)<2.3)){o.pit=3;o.ty=1;o.rt=o.fit}return} // leave when the lane is clear
  const s=since(o.d),go=o.go=World.boxAt(id)-s;let lim=o.pit===3&&s>PIT.out0?MAX:PIT.limit,hard=MAX*.55;
  if(o.pit===1){if(s<PIT.in1){hard=Math.max(hard,(o.v*o.v-lim*lim)/2/(PIT.in1-s));lim=Math.sqrt(lim*lim+44*(PIT.in1-s))}lim=Math.min(lim,Math.sqrt(16*Math.max(0,go))+.2)}
  for(const q of all)if(q!==o&&q.pit&1){const z=gap(q,o);if(z>0&&z<26&&Math.abs(q.x-o.x)*HW<2.4)lim=Math.min(lim,Math.max(0,q.v+(z-8)*.9))} // keep behind whoever is in the lane
  o.braking=lim<o.v-.5?1:0;o.v+=clamp(lim-o.v,-hard*dt,MAX*.2*dt);o.d+=o.v*dt;
  const x=o.x+clamp(through(id,since(o.d))-o.x,-1.2*dt,1.2*dt);if(o.v>.4)o.py+=(Math.atan2((x-o.x)*HW,o.v*dt)-o.py)*Math.min(1,dt*12);o.x=x;
- if(o.pit===1&&go<.2){o.pit=2;o.wait=o.halt;o.v=0;o.py=0}else if(o.pit===3&&since(o.d)>PIT.out1)o.pit=0}
+ if(o.pit===1)o.fit=suits();if(o.pit===1&&go<.2){o.pit=2;o.took=o.rt;o.wait=o.halt;o.v=0;o.py=0}else if(o.pit===3&&since(o.d)>PIT.out1)o.pit=0}
 function book(){ // ask for a stop, or take it back
  if(G.mode!=='race'||R.pit)return;if(!R.pits)return toast('這場只跑一圈，輪胎夠用');
- if(R.want){R.want=0;return toast('取消進站')}if(!can())return toast('最後一圈不用再進站');R.want=1;beep(700,.12);toast('這圈跑完就進站')}
+ if(R.want){R.want=0;return toast('取消進站')}if(!can())return toast('最後一圈不用再進站');R.want=1;beep(700,.12);toast('這圈跑完就進站'+(R.rt===suits()?'':'，換'+TYRE[suits()]))}
 const grip=o=>1-.24*Math.pow(1-o.ty,1.4); // worn tyres make a car slower
-const wear=(o,dt,k=1)=>{if(R.pits)o.ty=Math.max(0,o.ty-o.v*dt*k/R.life)};
+const wear=(o,dt,k=1)=>{if(R.pits)o.ty=Math.max(0,o.ty-o.v*dt*k*(o.rt?lerp(1.7,.85,R.wet):1-.3*R.wet)/R.life)};
+/* water on the road: dry tyres slide and lose speed, rain tyres grip. On a dry road rain tyres are too soft: a little slow, and soon gone */
+const TYRE=['乾胎','雨胎'],hug=o=>o.rt?lerp(.93,.9,R.wet):1-.44*R.wet,pace=o=>o.rt?lerp(.93,.96,R.wet):1-.17*R.wet;
+/* R.sky = what was told last: 0 fair, 1 clouds, 2 rain, 3 rain is over, road still wet */
+function weather(){
+ const h=passed(),key=touch?'點「進站」':'按 P 進站';R.rain=rainAt(h);R.dim=cloudAt(h);R.wet=waterAt(h);
+ if(!R.sky&&R.dim>.2){R.sky=1;if(R.rain<.1)toast('天空變暗，快下雨了')}
+ if(R.sky!==2&&R.rain>.1){R.sky=2;beep(520,.3);toast(R.rt?'下雨了！雨胎剛好派上用場':'下雨了！路很滑，'+key+'換雨胎')}
+ else if(R.sky===2&&R.rain<.06){R.sky=3;toast('雨停了，路還濕濕的')}
+ else if(R.sky===3&&R.wet<.22){R.sky=0;toast(R.rt?(can()?'路乾了，'+key+'換回乾胎':'路乾了'):'路乾了，可以全力衝')}}
+
+/* how a rival minds the player: ahead it waits a little, behind it hurries */
+const band=z=>z>46?.93:z>18?.97:z<-80?1.09:z<-26?1.05:1;
+/* in the long race nobody shall drive alone for hours: every rival swings round the player, now ahead and now behind. The end is raced like any other race */
+const pack=(o,z)=>{const l=R.d/LEN,k=soft(.25,1.1,l)*(1-soft(LAPS-1.4,LAPS-.9,l));return lerp(band(z),clamp(1-(z-o.far*Math.sin(passed()*o.beat+o.row*2.3)-(race.level-.94)*900)*.0011,.84,1.13/race.level),k)};
 
 /* ---------- simulation ---------- */
-const hold=d=>MAX*Math.min(1.3,.84/(.17*Math.max(.1,Math.abs(bend(d))))); // fastest pace for the bend at d without sliding
+const hold=d=>MAX*Math.min(1.3,.84*hug(R)/(.17*Math.max(.1,Math.abs(bend(d))))); // fastest pace for the bend at d without sliding
 function pilot(){ // drives after the finish
- const c=bend(R.d+9);let want=clamp(c*.07,-.5,.5),lim=99;for(let z=0;z<R.v*R.v/46+10;z+=6)lim=Math.min(lim,Math.sqrt(hold(R.d+z)**2+44*z));
+ const c=bend(R.d+9);let want=clamp(c*.07,-.5,.5),lim=99;for(let z=0;z<R.v*R.v/46+10;z+=6)lim=Math.min(lim,Math.sqrt(hold(R.d+z)**2+44*hug(R)*z));
  for(const o of R.cars){const z=near(o);if(z>0&&z<27&&o.v<R.v&&Math.abs(o.x-want)<.5)want=o.x>0?o.x-.62:o.x+.62}
  return{s:clamp(bend(R.d+2)*.17*(R.v/MAX)+(want-R.x)*3,-1,1),u:1,d:R.v>lim+1?1:0,n:0};
 }
@@ -158,9 +179,9 @@ function contact(o){
 /* the player's car in the pits */
 function drive(){
  const dt=drive.dt,was=R.pit,w=R.wait;R.st*=.8;R.dr=0;R.launch=0;R.bump=Math.max(0,R.bump-dt);stop(R,R.box,dt,[...R.cars,R]);
- if(R.pit===2){const t=R.halt-R.wait;for(const k of[.35,1.2])if(R.halt-w<k&&t>=k)gun();if(R.wait<.3&&w>=.3)beep(880,.3);say(R.wait>.3?'換輪胎 '+Math.max(0,R.wait).toFixed(1)+' 秒':'出發！')}
+ if(R.pit===2){const t=R.halt-R.wait;for(const k of[.35,1.2])if(R.halt-w<k&&t>=k)gun();if(R.wait<.3&&w>=.3)beep(880,.3);say(R.wait>.3?(race.type==='long'?'換'+TYRE[suits()]+' ':'換輪胎 ')+Math.max(0,R.wait).toFixed(1)+' 秒':'出發！')}
  else if(R.pit===3&&was===2){R.warn=0;R.lit=1}else if(R.pit===3&&R.lit&&since(R.d)>World.boxAt(R.box)+22){R.lit=0;say('離開進站區前，限速 100')}
- else if(!R.pit&&was){last.say='';toast('換好新輪胎')}}
+ else if(!R.pit&&was){last.say='';toast(race.type==='long'?'換好'+TYRE[R.rt]+(R.rt?'，抓得住濕濕的路':'了'):'換好新輪胎')}}
 function step(dt){
  drive.dt=dt;
  if(G.mode==='film')return arrive(dt)?show():0;if(G.mode==='form')return form(dt);
@@ -171,12 +192,12 @@ function step(dt){
  if(G.mode!=='race'&&G.mode!=='done'){R.v=0;return}
  const auto=G.mode!=='race'||G.auto,I=auto?pilot():{s:keys.r-keys.l,u:keys.u||(touch&&!keys.d),d:keys.d,h:keys.h,n:keys.n},p=R.p;
  if(G.auto&&G.mode==='race'){let c=0;for(let z=0;z<190;z+=10)c=Math.max(c,Math.abs(bend(R.d+z)));I.n=R.nb&&R.t>3&&c<1.6?1:0}
- const all=[...R.cars,R],home=since(R.d);
- if(G.auto&&!R.want&&(race.type==='long'?R.ty<.42:nextIn()===LAPS-1)&&can())R.want=1;
+ const all=[...R.cars,R],home=since(R.d);if(R.wx&&!R.fin)weather();
+ if(G.auto&&!R.want&&(race.type==='long'?R.ty<.42||R.rt!==suits():nextIn()===LAPS-1)&&can())R.want=1;
  if(G.mode==='race'&&free()&&(R.want&&can()&&home>IN&&home<LATE||home>-172&&home<-130&&R.x<-1.13&&R.v<90&&nextIn()<=LAPS)){R.pit=1;R.want=0;R.on=0;say('進站，限速 100')}
  if(R.pit)drive();else{
- const pct=R.v/MAX,c=bend(R.d),off=Math.abs(R.x)>1.04,fresh=grip(R);R.launch=Math.max(0,R.launch-dt);R.bump=Math.max(0,R.bump-dt);
- R.st+=(I.s-R.st)*Math.min(1,dt*9);
+ const pct=R.v/MAX,c=bend(R.d),off=Math.abs(R.x)>1.04,fresh=grip(R),bite=hug(R);R.launch=Math.max(0,R.launch-dt);R.bump=Math.max(0,R.bump-dt);
+ R.st+=(I.s-R.st)*Math.min(1,dt*(R.wet&&!R.rt?9-5*R.wet:9));
  const drift=I.h&&I.s&&pct>.42&&!off&&(R.dr===0||Math.sign(R.dr)===Math.sign(I.s));
  R.dr+=((drift?Math.sign(I.s):0)-R.dr)*Math.min(1,dt*(drift?7:5));if(!drift&&Math.abs(R.dr)<.04)R.dr=0;
  // one bottle fills two bars. The second one comes when the first is empty, and wants a new press of the key
@@ -184,16 +205,17 @@ function step(dt){
  R.on=I.n&&I.u&&R.nb&&!R.lock?1:0;
  if(R.on){if(!R.used){R.used=1;if(!race.gift){S.nitro=Math.max(0,S.nitro-1);keep()}long.put()}R.nos-=dt/p.burn;if(R.nos<=0){R.nb--;R.on=0;R.lock=1;R.nos=R.nb?1:0;toast(R.nb?'第一條用完，第二條滿了':'氮氣用完了');if(R.nb)beep(990,.2)}}
  if(Math.abs(R.dr)>.5&&G.mode==='race')R.slide+=R.v*dt;else if(R.slide){if(R.slide>=25){R.slid+=R.slide;toast('甩尾 '+Math.round(R.slide)+' 公尺')}R.slide=0}
- let top=MAX*Math.min(p.cap||9,p.v*(R.on?1+p.boost:1)*fresh);if(off)top=MAX*.42;if(drift)top=Math.min(top,MAX*.95*p.v);wear(R,dt,(1+Math.abs(R.dr)*.9+(off?1:0))*p.wear);
+ let top=MAX*Math.min(p.cap||9,p.v*(R.on?1+p.boost:1)*fresh*(R.wx?pace(R):1));if(off)top=MAX*.42;if(drift)top=Math.min(top,MAX*.95*p.v);wear(R,dt,(1+Math.abs(R.dr)*.9+(off?1:0))*p.wear);
  if(R.v>top)R.v=Math.max(top,R.v-MAX*(off?.75:.28)*dt);
- else if(I.d&&!drift)R.v-=MAX*.5*dt;
- else if(I.u)R.v=Math.min(top,R.v+MAX*(R.on?.5:.36)*p.a*(1-.72*Math.min(1,pct))*dt);
+ else if(I.d&&!drift)R.v-=MAX*.5*(R.wx?.25+.75*bite:1)*dt;
+ else if(I.u)R.v=Math.min(top,R.v+MAX*(R.on?.5:.36)*p.a*(R.wx?.4+.6*bite:1)*(1-.72*Math.min(1,pct))*dt);
  else R.v-=MAX*.18*dt;
  R.v=Math.max(0,R.v);
- R.x+=dt*2.1*Math.min(1,pct*1.4)*(R.st*(1+.5*Math.abs(R.dr))*(.35+.65*fresh)*p.g-c*.17*pct);
+ R.x+=dt*2.1*Math.min(1,pct*1.4)*(R.st*(1+.5*Math.abs(R.dr))*(.35+.65*fresh)*p.g*(R.wx?bite:1)-c*.17*pct);
+ if(R.wet&&!R.rt&&R.v>18)R.x+=dt*.13*R.wet*pct*Math.sin(R.d*.019+2.6*Math.sin(R.d*.0071)); // on a film of water the car swims
  const wall=room(R.d,R.x);if(Math.abs(R.x)>wall){R.x=Math.sign(R.x)*wall;if(R.v>MAX*.3){R.v-=MAX*.55*p.hit*dt;View.spark(R,Math.sign(R.x),.45)}}
  R.d+=R.v*dt;
- if(R.pits&&!R.warn&&R.ty<.45&&can()&&!R.want){R.warn=1;toast(touch?'輪胎磨損了，點「進站」換新的':'輪胎磨損了，按 P 進站換新的')}}
+ if(R.pits&&!R.warn&&R.ty<.45&&can()&&!R.want&&R.sky!==2){R.warn=1;toast(touch?'輪胎磨損了，點「進站」換新的':'輪胎磨損了，按 P 進站換新的')}}
  if(!R.fin&&G.mode==='race'){
   const add=race.type==='duel'?Math.max(0,Duel.time()-R.t):dt;R.t+=add;R.lapT+=add; // against a friend the real clock counts
   const L=clamp(Math.floor(R.d/LEN)+1,1,LAPS+1);
@@ -203,12 +225,13 @@ function step(dt){
  }
  for(const o of R.cars){
   if(o.net){Duel.move(o,dt);contact(o);o.pd=near(o);continue}
-  if(o.stop&&!o.pit&&G.mode==='race'&&Math.floor(o.d/LEN)+1===o.stop){const s=since(o.d);if(s>IN&&s<LATE){o.pit=1;o.stop=o.turn&&o.stop+o.turn<LAPS?o.stop+o.turn:0}}
+  if(!o.pit&&G.mode==='race'&&(o.stop||o.turn)){const L=Math.floor(o.d/LEN)+1,s=since(o.d); // tyres are worn, or wrong for the weather. Who is bold waits until the road shows it
+   if(s>IN&&s<LATE&&L<LAPS&&(L===o.stop||o.turn&&o.rt!==suits()&&(!o.bold||(o.rt?R.wet<.3:R.wet>.5)))){o.pit=1;o.stop=o.turn&&L+o.turn<LAPS?L+o.turn:0}}
   if(o.pit){stop(o,o.box,dt,all);contact(o);o.pd=near(o);o.tx=o.x;o.lv=0;continue}
-  let want=o.top*grip(o);wear(o,dt);
+  let want=o.top*grip(o)*(R.wx?pace(o):1);wear(o,dt);
   if(o.foe){
-   want*=1-Math.max(0,Math.max(Math.abs(bend(o.d)),Math.abs(bend(o.d+17)))-2.5)*.022;
-   if(G.mode==='race'){const gap=o.d-R.d;want*=gap>46?.93:gap>18?.97:gap<-80?1.09:gap<-26?1.05:1}
+   want*=1-Math.max(0,Math.max(Math.abs(bend(o.d)),Math.abs(bend(o.d+17)))-2.5)*.022*(R.wx?1+1.6*(1-hug(o)):1);
+   if(G.mode==='race')want*=race.type==='long'?pack(o,o.d-R.d):band(o.d-R.d);
    if(R.fin&&o.fin)want*=.8;
    // own line through the bend, unless somebody slower is in the way: then the clearest lane. The faster, the further ahead
    const line=clamp(bend(o.d+10)*.07,-.5,.5)+(o.row%3-1)*.34,cost=LANES.map(l=>Math.abs(l-line)*.8+Math.abs(l-o.x)*.5);let busy=0;
@@ -229,7 +252,7 @@ function step(dt){
 const rank=()=>1+R.cars.filter(o=>R.fin?o.fin&&o.fin<R.fin:o.fin||o.d>R.d).length;
 
 /* ---------- sound ---------- */
-let ac,eng,eg,ef,nz,ng,mus,nextN=0,beat=0;
+let ac,eng,eg,ef,nz,ng,rn,mus,nextN=0,beat=0,storm=6;
 function audio(){
  if(ac){if(G.sound)ac.resume();return}
  try{ac=new(window.AudioContext||window.webkitAudioContext)();
@@ -237,6 +260,7 @@ function audio(){
  eng=[1,.5].map((m,i)=>{const o=ac.createOscillator();o.type=i?'square':'sawtooth';o.m=m;o.start();return o});ef=ac.createBiquadFilter();ef.type='lowpass';eg=ac.createGain();eg.gain.value=0;eng.forEach(o=>o.connect(ef));ef.connect(eg).connect(out);
  const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;ac.nb=b;
  nz=ac.createBufferSource();nz.buffer=b;nz.loop=true;nz.f=ac.createBiquadFilter();nz.f.type='bandpass';ng=ac.createGain();ng.gain.value=0;nz.connect(nz.f).connect(ng).connect(out);nz.start();
+ {const s=ac.createBufferSource(),f=ac.createBiquadFilter();s.buffer=b;s.loop=true;s.playbackRate.value=.83;f.type='lowpass';f.frequency.value=2600;rn=ac.createGain();rn.gain.value=0;s.connect(f).connect(rn).connect(out);s.start()}
  mus=ac.createGain();mus.gain.value=.16;mus.connect(out);if(!G.sound)ac.suspend()}catch{ac=null}
 }
 const note=(f,t,d,type,v,dst)=>{const o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.value=f;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(dst);o.start(t);o.stop(t+d)};
@@ -244,12 +268,13 @@ const beep=(f,d,v=.14)=>{if(ac&&G.sound&&G.mode!=='menu')note(f,ac.currentTime,d
 const hiss=(t,d,v,fr)=>{const s=ac.createBufferSource(),a=ac.createGain(),q=ac.createBiquadFilter();q.type='highpass';q.frequency.value=fr;s.buffer=ac.nb;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(a).connect(ac.out);s.start(t,Math.random()*.5,d)};
 const gun=()=>{if(ac&&G.sound)for(let i=0;i<9;i++){const t=ac.currentTime+i*.035;note(150+i*9,t,.05,'sawtooth',.16,ac.out);hiss(t,.03,.07,3200)}}; // wheel nuts
 const thud=(v=1)=>{if(ac&&G.sound&&G.mode==='race'){hiss(ac.currentTime,.25,.35*v,300);note(80,ac.currentTime,.25,'triangle',.5*v,ac.out)}};
+const thunder=(wait,v)=>{if(!ac||!G.sound)return;const t=ac.currentTime+wait,s=ac.createBufferSource(),a=ac.createGain(),q=ac.createBiquadFilter();q.type='lowpass';q.frequency.setValueAtTime(420,t);q.frequency.exponentialRampToValueAtTime(70,t+2.6);s.buffer=ac.nb;s.loop=true;s.playbackRate.value=.5;a.gain.setValueAtTime(.001,t);for(const[x,y]of[[.08,1],[.5,.45],[.8,.8],[1.5,.3],[1.9,.45],[3.2,.001]])a.gain.exponentialRampToValueAtTime(Math.max(.001,y*v),t+x);s.connect(q).connect(a).connect(ac.out);s.start(t);s.stop(t+3.3)};
 const clank=()=>{if(ac&&G.sound){hiss(ac.currentTime,.3,.16,900);note(62,ac.currentTime,.3,'triangle',.34,ac.out)}}; // a tail door lands
 function hum(){
  if(!ac||!G.sound)return;const t=ac.currentTime,live=['race','count','done','form','film'].includes(G.mode),p=R.v/MAX/Math.max(1,Math.min(R.p?.cap||1,R.p?.v||1)/1.2),gear=Math.min(4,Math.floor(p*5)),rpm=(p*5-gear);
  const fr=G.mode==='film'?40:G.mode==='count'?62+(keys.u?50:0):58+gear*9+Math.min(1.3,rpm)*72;
  eng.forEach(o=>o.frequency.setTargetAtTime(fr*o.m*1.5,t,.05));ef.frequency.setTargetAtTime(500+p*1500+(R.on?1200:0),t,.08);eg.gain.setTargetAtTime(live?.075:0,t,.1);
- const sk=Math.abs(R.dr)>.3;nz.f.frequency.setTargetAtTime(sk?2400:700,t,.05);nz.f.Q.value=sk?5:.6;ng.gain.setTargetAtTime(live?(sk?.2:R.on?.16:p*.03):0,t,.06);
+ const sk=Math.abs(R.dr)>.3;nz.f.frequency.setTargetAtTime(sk?2400:700,t,.05);nz.f.Q.value=sk?5:.6;ng.gain.setTargetAtTime(live?(sk?.2:R.on?.16:p*.03):0,t,.06);rn.gain.setTargetAtTime(live&&R.rain?.055*R.rain+.05*R.wet*Math.min(1,p):0,t,.3);
  if(G.mode!=='race'){nextN=t+.1;beat=0;return}
  while(nextN<t+.15){const b=beat%64,root=[110,87.31,130.81,98][b>>4],e=b%4;
   if(b%2===0)note(root/(b%8===6?1:2)*1,nextN,.2,'sawtooth',.5,mus);
@@ -284,7 +309,7 @@ function skip(){if(G.mode!=='film')return;quiet=true;while(!arrive(1/30));quiet=
 /* the 24 hours take long. Every few seconds the race is put away, so it can go on from there, also after the page was closed */
 const long={due:0,key:()=>spot('speed-24h'),
  put(){if(race.type!=='long'||R.fin||!(G.mode==='race'||G.mode==='pause'&&G.was==='race'))return;this.due=5;try{localStorage.setItem(this.key(),JSON.stringify({v:SAVE,race,R}))}catch{}},
- get(){const q=stored(this.key()),s=q?.R;return q?.v===SAVE&&q.race?.type==='long'&&q.race.road===DAY.road&&s&&Number.isFinite(s.d)&&Number.isFinite(s.t)&&s.cars?.length===FOES.length?q:null},
+ get(){const q=stored(this.key()),s=q?.R;return q?.v===SAVE&&q.race?.type==='long'&&q.race.road===DAY.road&&s&&Number.isFinite(s.d)&&Number.isFinite(s.t)&&Array.isArray(s.wx)&&s.cars?.length===FOES.length?q:null},
  drop(){try{localStorage.removeItem(this.key())}catch{}}};
 /* an interrupted race is set up again. It waits until the player goes on */
 async function resume(q){
@@ -400,10 +425,10 @@ let told=0;function board(dt){if((told-=dt)>0||Math.abs(near({d:0}))>1500)return
 function hud(dt){
  if($('hud').hidden)return;
  put('pN',rank());put('pA','/'+(R.cars.length+1));put('lN',LAPS>1?'第 '+Math.min(LAPS,R.lap)+' / '+LAPS+' 圈':'還有 '+(Math.max(0,LEN-Math.max(0,R.d))/1000).toFixed(1)+' 公里');put('tU',corner());put('tN',fmt(R.t));put('bN','本圈 '+fmt(R.lapT));put('sN',Math.round(R.v/MAX*300));map();
- if(R.hour!==undefined){put('cT',clockT(R.hour));const n=R.hour<6||R.hour>=21.7?'night':'';if(last.moon!==n)$('clk').className='plate '+(last.moon=n)}
+ if(R.hour!==undefined){put('cT',clockT(R.hour));const n=R.rain>.06?'rain':R.dim>.35?'cloud':R.hour<6||R.hour>=21.7?'night':'';if(last.moon!==n)$('clk').className='plate '+(last.moon=n);put('cW',R.rain>.06?'下雨':R.wet>.22?'路濕':R.dim>.35?'快下雨':'')}
  // two bars of nitro. The second one waits, dimmed, until the first is empty
  nosI[0].style.transform='scaleX('+(R.nb===2?R.nos:0).toFixed(3)+')';nosI[1].style.transform='scaleX('+(R.nb===2?1:R.nb?R.nos:0).toFixed(3)+')';const none=!R.nb;$('nos').className='bar'+(R.on?' on':'')+(R.nb===2?' two':none?' none':'');$('kN').classList.toggle('none',none);
- tyrI.style.transform='scaleX('+R.ty.toFixed(3)+')';const ask=can();$('tyr').className='bar'+(R.ty<.25?' low':R.ty<.5?' mid':'');$('pit').className=R.want||R.pit?'set':ask&&R.ty<.45?'ask':'';$('pit').disabled=!ask;put('pB',R.pit?'進站中':R.want?'取消進站':ask?(touch?'進站':'P 進站'):'不用再進站');
+ tyrI.style.transform='scaleX('+R.ty.toFixed(3)+')';const ask=can(),long=race.type==='long',bad=long&&R.rt!==suits(),to=bad?'換'+TYRE[1-R.rt]:'進站';$('tyr').className='bar'+(R.ty<.25?' low':R.ty<.5?' mid':R.rt?' wet':'')+(bad?' bad':'');put('tW',long?TYRE[R.rt]:'輪胎');$('pit').className=R.want||R.pit?'set':ask&&(R.ty<.45||bad)?'ask':'';$('pit').disabled=!ask;put('pB',R.pit?'進站中':R.want?'取消進站':ask?(touch?to:'P '+to):'不用再進站');
  put('big',G.mode==='count'||G.mode==='pause'&&G.was==='count'?(R.cnt<=3?String(Math.ceil(R.cnt)):''):G.mode==='race'&&R.cnt>0&&R.t<1.2?'GO':'');
  if(toastT>0&&(toastT-=dt)<=0)$('toast').style.opacity=0;
 }
@@ -450,7 +475,7 @@ function boot(saved){
  Account.open({note:t=>{if(G.mode==='menu'||G.mode==='done')Lobby.note(t)},changed(){if(G.mode==='menu'){Lobby.top();if(Lobby.at==='me'||Lobby.at==='friends')Lobby.draw()}},
   enter:(id,doc)=>cloud.enter(id,doc),leave(){Pals.stop();return cloud.leave()},flush:()=>Promise.all([Pals.stop(),cloud.flush()]),welcome:Pals.welcome,outside:Pals.outside});
  Pals.arrive();cloud.open();
- const picture=(dt,raw=dt)=>{const held=G.mode==='pause';if(race.type==='long'){R.hour=(DAY.from+passed())%24;if(G.mode==='race'&&(long.due-=raw)<0)long.put()}View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
+ const picture=(dt,raw=dt)=>{const held=G.mode==='pause';if(race.type==='long'){R.hour=(DAY.from+passed())%24;if(G.mode==='race'){if((long.due-=raw)<0)long.put();R.flash=Math.max(0,(R.flash||0)-raw*2.4);if(R.rain>.7&&(storm-=raw)<0){storm=9+Math.random()*13;R.flash=1;thunder(.5+Math.random()*1.5,.5)}}}View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
  window.game={G,step,picture,get R(){return R},get S(){return S},get race(){return race},set race(v){race=v},start,skip,menu,keys,book,long,resume,LEN:()=>LEN,rank,keep,Duel,prep(o){race={...plain(),...o};build(race.road,race.laps);grid();G.mode='film'}}; // prep: a race without pictures, for tests
  let t0=performance.now();
  const tick=t=>{requestAnimationFrame(tick);const raw=Math.max(0,(t-t0)/1000),dt=Math.min(race.type==='duel'?.5:.05,raw);t0=t;if(window.game.hold)return; // against a friend lost time has to be caught up
