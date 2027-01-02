@@ -27,7 +27,7 @@ const passed=()=>24*clamp(R.d/(LAPS*LEN),0,1); // hours since the start: they pa
 /* the weather of the 24 hours. Every race draws its own showers: [start, end, strength], in hours since the start. They begin on the way round, and never so late that nobody can come in for rain tyres any more.
    Clouds, rain and the water on the road follow from the hour alone: a race that goes on later finds its weather again, and the pit crew can look ahead */
 function showers(r=Math.random){const l=[],lap=24/DAY.laps,u=(a,b)=>a+(b-a)*r(),two=v=>Math.round(v*100)/100;let n=[0,0,1,1,2][Math.floor(r()*5)];
- while(n<DAY.laps-1){const a=n+u(.3,.75),b=a+u(1.35,1.95);l.push([two(a*lap),two(b*lap),two(u(.5,1))]);n=Math.floor(b+u(1.3,3.2))}return l}
+ while(n<DAY.laps-1){const a=n+u(.3,.75),b=a+u(1.35,1.95);l.push([two(a*lap),two(b*lap),two(u(.5,1))]);n=Math.ceil(b+u(.7,1.9))}return l}
 const most=f=>R.wx?R.wx.reduce((m,[a,b,w])=>Math.max(m,f(a,b,w)),0):0;
 const rainAt=h=>most((a,b,w)=>w*soft(a,a+.3,h)*(1-soft(b-.4,b,h))),cloudAt=h=>most((a,b,w)=>(.64+.36*w)*soft(a-1.2,a-.05,h)*(1-soft(b-.1,b+1.1,h))),waterAt=h=>most((a,b,w)=>Math.min(1,.6+.5*w)*soft(a+.04,a+.55,h)*(1-soft(b-.15,b+1.2,h)));
 const suits=()=>race.type==='long'&&waterAt(passed()+.55)>.3?1:0; // tyres the crew puts on now: 1 = rain tyres
@@ -309,7 +309,8 @@ function skip(){if(G.mode!=='film')return;quiet=true;while(!arrive(1/30));quiet=
 /* the 24 hours take long. Every few seconds the race is put away, so it can go on from there, also after the page was closed */
 const long={due:0,key:()=>spot('speed-24h'),
  put(){if(race.type!=='long'||R.fin||!(G.mode==='race'||G.mode==='pause'&&G.was==='race'))return;this.due=5;try{localStorage.setItem(this.key(),JSON.stringify({v:SAVE,race,R}))}catch{}},
- get(){const q=stored(this.key()),s=q?.R;return q?.v===SAVE&&q.race?.type==='long'&&q.race.road===DAY.road&&s&&Number.isFinite(s.d)&&Number.isFinite(s.t)&&Array.isArray(s.wx)&&s.cars?.length===FOES.length?q:null},
+ get(){const q=stored(this.key()),s=q?.R,num=(o,...k)=>k.every(x=>Number.isFinite(o?.[x])); // only a race that is whole goes on
+  return q?.v===SAVE&&q.race?.type==='long'&&q.race.road===DAY.road&&q.race.laps===DAY.laps&&num(q.race,'level','k')&&s?.p&&num(s,'d','x','v','t','ty','lap','life','hour')&&Array.isArray(s.laps)&&Array.isArray(s.wx)&&s.wx.every(w=>Array.isArray(w)&&w.length===3&&w.every(Number.isFinite))&&s.cars?.length===FOES.length&&s.cars.every(o=>num(o,'d','x','v','ty'))?q:null},
  drop(){try{localStorage.removeItem(this.key())}catch{}}};
 /* an interrupted race is set up again. It waits until the player goes on */
 async function resume(q){
@@ -444,7 +445,7 @@ addEventListener('keyup',e=>{const k=MAP[e.code];if(k)keys[k]=0});
 addEventListener('touchstart',()=>{if(!touch){touch=true;mark()}},{passive:true});
 for(const[i,k]of[['kL','l'],['kR','r'],['kB','d'],['kH','h'],['kN','n']]){const b=$(i),set=v=>{keys[k]=v;b.classList.toggle('hit',!!v)};
  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);set(1)});for(const t of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,()=>set(0));b.addEventListener('contextmenu',e=>e.preventDefault())}
-const away=()=>{for(const k in keys)keys[k]=0;if(race.type!=='duel')pause(true)};addEventListener('blur',away);document.addEventListener('visibilitychange',()=>{if(document.hidden){away();cloud.flush()}});
+const away=()=>{for(const k in keys)keys[k]=0;if(race.type!=='duel')pause(true)};addEventListener('blur',away);document.addEventListener('visibilitychange',()=>{if(document.hidden){away();cloud.flush()}});addEventListener('pagehide',()=>long.put());
 addEventListener('resize',size);
 $('res').onclick=()=>pause(false);$('re1').onclick=()=>{race.nitro=S.take&&S.nitro>0;start()};$('re2').onclick=again;$('skip').onclick=skip;$('qu1').onclick=$('qu2').onclick=quit;$('pau').onclick=()=>pause(true);$('pit').onclick=()=>{book();$('pit').blur()};
 const sound=()=>{$('wav').style.display=G.sound?'':'none';$('snd').setAttribute('aria-pressed',G.sound)};
