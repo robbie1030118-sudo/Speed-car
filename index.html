@@ -66,13 +66,13 @@ body:not(.room) #back0{display:none}
 #mT img{display:block;width:100%;height:auto}#mT .seal{position:absolute;width:8.500%;right:-2%;bottom:3%;background:radial-gradient(#fff3df 60%,transparent 62%)}
 #mBack{position:fixed;left:16px;top:14px;z-index:1}
 .back{display:inline-flex;align-items:center;gap:6px;background:var(--ink);padding:0 18px 0 10px}.back:hover{background:#2a2f34}
-#two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2.4vw,34px);min-height:0}
+#two{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.7vw,26px);min-height:0}
 #two button{position:relative;overflow:hidden;padding:0;background:#efe7d6 url(img/paper-w.webp) center/cover;color:var(--ink);text-align:left;transition:transform .18s}
 #two button:hover{transform:translateY(-5px)}#two button:focus-visible{outline-width:5px}
-#two #mRank{background-image:url(img/paper-r.webp);background-color:#8d1410;color:#ffe9b8}
-#two .w{position:absolute;left:5%;top:6%;width:min(72%,520px);max-height:42%;object-fit:contain;object-position:0 0}#two #mRank .w{width:min(56%,390px)}
-#two .c{position:absolute;bottom:13%;width:112%}#mFree .c{left:-14%}#mRank .c{right:-6%}
-#two span{position:absolute;left:6%;right:6%;bottom:4%;font-size:17px;line-height:1.35}
+#two #mRank{background-image:url(img/paper-r.webp);background-color:#8d1410;color:#ffe9b8}#two #mLong{background:#14204a url(img/paper-n.webp) 84% 50%/cover;color:#e6eeff}
+#two .w{position:absolute;left:5%;top:6%;width:min(84%,520px);max-height:42%;object-fit:contain;object-position:0 0}#two #mRank .w{width:min(62%,390px)}#two #mLong .w{width:min(66%,420px)}
+#two .c{position:absolute;bottom:13%;width:112%}#mFree .c{left:-14%}#mRank .c{right:-6%}#two #mLong .c{width:128%;left:-23%}
+#two span{position:absolute;left:6%;right:6%;bottom:4%;font-size:17px;line-height:1.35;text-wrap:balance}
 
 /* ---------- panel: one for record, events, shop, garage, friends and the way to the start ---------- */
 #panel{position:fixed;inset:0 0 0 auto;width:min(520px,50vw);background:var(--coal);display:flex;flex-direction:column;z-index:2;border-radius:1px} /* the tiny radius keeps browsers from cutting the 3D picture behind the panel in the wrong place */
@@ -134,7 +134,7 @@ input[type=text]{width:100%;min-height:46px;border:2px solid var(--line);backgro
 .offers{display:grid;grid-template-columns:1fr 1fr;gap:10px}.offers>div{background:var(--tile);padding:12px;display:grid;gap:8px;align-content:space-between}.offers b{font-size:30px;line-height:1}.offers .go{padding:0 8px;font-size:18px}
 .tierbig{display:grid;grid-template-columns:110px minmax(0,1fr);gap:18px;align-items:center}.tierbig b.ink{font-size:50px;line-height:1.1}.tierbig p{font-size:16px}
 .roadbig{min-height:176px;background:#333 center/cover;display:flex;flex-direction:column;justify-content:flex-end;padding:10px 14px;text-shadow:0 1px 3px #000,0 0 14px #000}.roadbig b{font-size:34px;line-height:1.1}.roadbig small{color:#fff}
-.rules{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.rules li{display:flex;justify-content:space-between;gap:8px;background:var(--tile);padding:7px 12px;font-size:15px;font-weight:700}.rules b{font-size:20px;line-height:1.2}
+.rules{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.rules li{display:flex;justify-content:space-between;gap:8px;background:var(--tile);padding:7px 12px;font-size:15px;font-weight:700}.rules b{font-size:20px;line-height:1.2}.rules.one{grid-template-columns:minmax(0,1fr)}.rules.one b{font-size:16px;line-height:1.35;text-align:right}.night{background-image:url(img/lm24.jpg);background-position:50% 30%}
 
 /* friends */
 .code{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 14px;background:var(--tile);padding:10px 14px}.code b{font-size:40px;line-height:1.05;letter-spacing:.1em}.code span{font-size:14px;color:var(--soft)}.code .alt{grid-area:1/2/3/3;background:#414850}.code.name b{font-size:27px;line-height:1.3;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -166,6 +166,8 @@ details>*+*{margin-top:10px}#body details>h3{margin:16px 0 8px}summary{min-heigh
 #pos b{font-size:54px;line-height:1}
 #pos b small{font-size:26px;color:inherit;opacity:.75;font-weight:800}
 #lap{left:20px;top:104px;font-size:15px;font-weight:700}
+#clk{left:20px;top:146px;padding:3px 16px}#clk span{display:flex;align-items:center;gap:9px}#clk b{font-size:27px;line-height:1.25}
+#clk i{width:19px;height:19px;border-radius:50%;background:var(--gold)}#clk.night i{background:radial-gradient(circle at 72% 30%,#14242b 47%,#dfe8ff 51%)}
 #time{right:132px;top:16px}
 #time b{font-size:30px;line-height:1.1}
 #time span{font-size:13px}
@@ -241,8 +243,8 @@ ol.list{list-style:none;margin:0;padding:0}
  #bStart{right:2px;bottom:calc(4px + env(safe-area-inset-bottom));width:196px;height:92px;font-size:48px}
  #tag{bottom:calc(112px + env(safe-area-inset-bottom))}#tag b{font-size:32px}#tag span{font-size:14px}
  #mode{padding:70px 12px calc(14px + env(safe-area-inset-bottom))}#mBack{left:10px;top:10px}#mT{width:100%}#mT .seal{right:0}
- #two{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#two .w{width:auto!important;height:42%;max-width:64%}#two .c{width:104%;bottom:9%}#two span{font-size:15px;bottom:3.500%}
- #panel{inset:auto 0 0;width:auto;height:60%}#panel.me,#panel.faces,#panel.friends,#panel.free,#panel.rank,#panel.event{height:72%}
+ #two{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr))}#two .w{width:auto!important;height:44%;max-width:64%}#two .c{width:84%;bottom:11%}#mFree .c{left:auto;right:-7%}#two #mLong .c{width:92%;left:auto;right:-10%;bottom:13%}#two #mLong{background-position:92% 100%}#two span{font-size:15px;bottom:3.500%}
+ #panel{inset:auto 0 0;width:auto;height:60%}#panel.me,#panel.faces,#panel.friends,#panel.free,#panel.rank,#panel.long,#panel.event{height:72%}
  #panel header{padding:8px 12px 4px}#pT{font-size:31px;padding:9px 26px 12px}#body{padding:4px 12px 14px;gap:10px}#foot{padding:9px 12px calc(9px + env(safe-area-inset-bottom));gap:7px}
  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.does{display:none}.tiles.kit .nm{font-size:14px}.tiles.four,.tiles.kit{grid-template-columns:repeat(3,minmax(0,1fr))}.tabs button{min-height:44px;font-size:15px}
  .days .big{grid-column:span 2}.who{grid-template-columns:92px minmax(0,1fr) 72px;gap:10px}.who .mug{width:92px}.tier .badge{width:66px}.tier .ink{font-size:21px}.about b{font-size:21px}.go{min-height:52px}.roadbig{min-height:140px}
@@ -262,7 +264,7 @@ ol.list{list-style:none;margin:0;padding:0}
 @media(max-height:520px) and (min-width:621px),(max-height:400px) and (min-width:500px){
  #enso{width:88vh}#me{top:8px}#meF{width:44px;height:44px}#purse{top:72px}#gin{top:122px}.room #tools{top:122px}.room.guest #tools{top:172px}#right{top:8px;gap:7px}.corner button{min-height:50px;font-size:23px;padding-block:4px}.corner .ico{width:30px;height:30px}
  #left{bottom:10px}#bStart{width:220px;height:80px;font-size:45px;bottom:2px}#tag{bottom:8px}#tag b{font-size:25px}#tag span{display:none}
- #mode{padding-top:6px;gap:4px}#mT{width:min(56vw,440px)}#two .w{top:5%;max-height:46%}#two .c{width:88%;bottom:12%}#mFree .c{left:auto;right:-4%}#two span{font-size:14px}
+ #mode{padding-top:6px;gap:4px}#mT{width:min(56vw,440px)}#two .w{top:5%;max-height:40%}#two .c{width:104%;bottom:17%}#mFree .c{left:auto;right:-6%}#two #mLong{background-size:auto 128%;background-position:70% 100%}#two #mLong .w{width:58%}#two span{font-size:14px;line-height:1.25;bottom:3%}
  #panel{width:54vw}#panel header{padding:6px 12px 2px}#pT{font-size:27px;padding:7px 24px 10px}#body{padding:4px 12px 10px;gap:8px}#foot{padding:7px 12px;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}#foot .about{display:none}#foot .go,#foot .alt{min-height:46px;font-size:17px;grid-column:2}#foot .bars{grid-column:1}#foot .go:only-child{grid-column:1/-1}.roadbig{min-height:110px}
  #toast{top:31%;font-size:20px}.card{padding:10px 20px 14px}.card h2{font-size:31px}.list li{padding:0 10px}.list b{font-size:17px}.card>p{margin-bottom:6px}.card .acts{margin-top:8px}#gP{width:120px}#gP.wide{width:250px;max-width:100%}
  #done{width:min(780px,calc(100vw - 32px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-auto-rows:min-content;column-gap:24px}#done>*{grid-column:1}#done .list{grid-column:2;grid-row:1/span 6;margin:4px 0 0}#done .acts{margin-top:4px}
@@ -291,6 +293,7 @@ ol.list{list-style:none;margin:0;padding:0}
   <h1 id="mT"><img src="img/ink-title.webp" width="1569" height="398" alt="開始極速之旅"><img class="seal" src="img/seal.webp" width="216" height="216" alt=""></h1>
   <div id="two">
     <button id="mFree" aria-label="一般場"><img class="c" src="img/ink-car1.webp" alt=""><img class="w" src="img/ink-gen.webp" width="949" height="318" alt=""><span>自己選賽道和對手強度，跑完賺金幣</span></button>
+    <button id="mLong" aria-label="耐力賽"><img class="c" src="img/ink-car3.webp" alt=""><img class="w" src="img/ink-long.webp" width="763" height="389" alt=""><span id="mL">利曼 24 小時：跑 10 圈，從白天開到隔天</span></button>
     <button id="mRank" aria-label="排位"><img class="c" src="img/ink-car2.webp" alt=""><img class="w" src="img/ink-rank.webp" width="679" height="367" alt=""><span>系統抽賽道，名次好就加星，一路升上車神</span></button>
   </div>
 </section>
@@ -302,6 +305,7 @@ ol.list{list-style:none;margin:0;padding:0}
 <div id="hud" hidden>
   <div class="plate" id="pos"><b><span id="pN">8</span><small id="pA">/8</small></b></div>
   <div class="plate" id="lap"><span><span id="lN">第 1 / 3 圈</span><span id="tU"></span></span></div>
+  <div class="plate" id="clk" hidden><span><i></i><b id="cT">16:00</b></span></div>
   <div class="plate" id="time"><b id="tN">0:00.00</b><span id="bN">本圈 0:00.00</span></div>
   <canvas id="map" aria-hidden="true"></canvas>
   <div class="plate" id="dash"><b><span id="sN">0</span><small>km/h</small></b><div class="bar" id="nos"><span>氮氣</span><div><i></i></div><div><i></i></div></div><div class="bar" id="tyr"><span>輪胎</span><div><i></i></div></div></div>

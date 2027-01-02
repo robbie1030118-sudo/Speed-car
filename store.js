@@ -74,6 +74,7 @@ const GOALS=[
  {id:'duel',text:'跑完第一場 1 對 1',has:s=>[s.stat.duel,1],give:{face:'robot'}},
  {id:'win10',text:'拿到 10 次冠軍',has:s=>[s.stat.win,10],give:{face:'panther'}},
  {id:'six',text:'六條賽道都跑過',has:s=>[s.stat.roads.length,6],give:{coins:1500}},
+ {id:'day',text:'跑完 24 小時耐力賽',has:s=>[s.stat.day,1],give:{coins:2000}},
  {id:'diamond',text:'排位升上鑽石',has:s=>[s.rank.best,12],give:{face:'dragon'}}];
 const open=(s,g)=>!s.got.includes(g.id)&&g.has(s)[0]>=g.has(s)[1];
 function goal(s,id){const g=GOALS.find(g=>g.id===id);if(!g||!open(s,g))return null;s.got.push(id);return give(s,{...g.give})}
@@ -87,8 +88,8 @@ function ranked(s,place){const a=s.rank.n,d=STARS[place-1]??-1;s.rank.n=Math.max
 
 /* ---------- money for a race ---------- */
 const PAY=[1000,760,600,480,400,340,300,260];
-/* km = length of the race, k = factor of the difficulty, drift = metres slid, rec = new personal best, base = prize of a race of two */
-function wage({place=1,km,k=1,drift=0,rec=false,base=PAY[clamp(place,1,8)-1]}){const far=clamp(km/14,.7,1.6),a=Math.round(base*far*k/10)*10,b=Math.min(250,Math.round(drift/50)*10),c=rec?100:0;return{place:a,drift:b,rec:c,all:a+b+c}}
+/* km = length of the race, k = factor of the difficulty, drift = metres slid, rec = new personal best, base = prize of a race of two, whole = the 24 hours: paid for every kilometre, and a fifth more */
+function wage({place=1,km,k=1,drift=0,rec=false,whole=false,base=PAY[clamp(place,1,8)-1]}){const far=whole?km/14*1.2:clamp(km/14,.7,1.6),a=Math.round(base*far*k/10)*10,b=Math.min(250,Math.round(drift/50)*10),c=rec?100:0;return{place:a,drift:b,rec:c,all:a+b+c}}
 
 /* ---------- what a car does on the road with its parts ---------- */
 function perf(id,kit={}){const c=CARS[id]||CARS[0],{w=0,r=0,e=0,a=0,j=0}=kit,pc=v=>1+v/100;
@@ -106,7 +107,7 @@ const nick=(v,d='車手')=>([...(typeof v==='string'?v:'').normalize('NFC').repl
 /* a name as the search sees it, and all pieces of it: whoever types one of them finds the player */
 const plain=v=>String(v??'').normalize('NFKC').trim().toLowerCase().slice(0,16),pieces=v=>{const c=[...plain(v)],o=new Set();for(let i=0;i<c.length;i++)for(let j=i+1;j<=c.length;j++)o.add(c.slice(i,j).join(''));return[...o].slice(0,160)};
 const fresh=()=>({v:1,at:0,id:code(),name:'車手',face:'h1',faces:[],coins:1200,nitro:2,cars:[0],car:0,rig:0,parts:[],kit:{},day:{n:0,last:''},got:[],rank:{n:0,best:0},
- stat:{race:0,win:0,pod:0,km:0,drift:0,rrace:0,rwin:0,duel:0,dwin:0,roads:[]},log:[],friends:[],out:[],take:true});
+ stat:{race:0,win:0,pod:0,km:0,drift:0,rrace:0,rwin:0,duel:0,dwin:0,day:0,roads:[]},log:[],friends:[],out:[],take:true});
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},arr=v=>Array.isArray(v)?v:[],uniq=a=>[...new Set(a)];
 const friend=f=>known(obj(f).c)?{c:f.c,n:nick(f.n),a:face(f.a)?f.a:'h1',r:whole(f.r,0,999),w:whole(f.w,0,9999),l:whole(f.l,0,9999)}:null;
 /* a save from disk, from the account or from an older version becomes a whole one. Fields this version does not know are kept */
@@ -152,9 +153,9 @@ const buyFace=(s,id)=>face(id)?.from==='shop'&&!s.faces.includes(id)&&spend(s,fa
 const owns=(s,k,i)=>i===0||s.parts.includes(k+i);
 const buyPart=(s,k,i)=>!!PARTS[k]?.n[i]&&!owns(s,k,i)&&spend(s,cost(k,i))&&(s.parts.push(k+i),true);
 const fit=(s,k,i,car=s.car)=>{if(!PARTS[k]||!owns(s,k,i))return false;const q=s.kit[car]??={};if(i)q[k]=i;else delete q[k];return true};
-/* a finished race goes into the books. r = {mode:'free'|'rank'|'duel', road, place, t, km, drift, win} */
+/* a finished race goes into the books. r = {mode:'free'|'rank'|'duel'|'long', road, place, t, km, drift, win} */
 function book(s,r){const t=s.stat;t.race++;t.km+=Math.round(r.km*1000);t.drift+=Math.round(r.drift||0);if(!t.roads.includes(r.road))t.roads.push(r.road);
- if(r.mode==='duel'){t.duel++;if(r.win)t.dwin++}else{if(r.place===1)t.win++;if(r.place<=3)t.pod++;if(r.mode==='rank'){t.rrace++;if(r.place===1)t.rwin++}}
+ if(r.mode==='duel'){t.duel++;if(r.win)t.dwin++}else{if(r.place===1)t.win++;if(r.place<=3)t.pod++;if(r.mode==='long')t.day++;if(r.mode==='rank'){t.rrace++;if(r.place===1)t.rwin++}}
  s.log.unshift({m:r.mode,r:r.road,p:r.place,t:Math.round(r.t*100)/100,d:today(),c:r.coins||0,...(r.who?{w:nick(r.who)}:{})});s.log.length=Math.min(12,s.log.length)}
 
 return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,trick,buyNitro,buyFace,owns,buyPart,fit,book};

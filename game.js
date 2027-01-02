@@ -19,10 +19,14 @@ const room=(d,side)=>((side<0?P.bl:P.br)[slot(d)]-1.35)/HW; // how far out the b
 const DIFF=[['輕鬆',.86,.8],['標準',.94,1],['瘋狂',1.01,1.25]]; // name, pace of the rivals, factor of the prize money
 const FOES=['阿速','小風','雷哥','飄移婆婆','九號','鐵頭','閃電貓'];
 const G={mode:'menu',track:0,diff:1,sound:true,auto:false};
-/* the race that is on, or comes next. type: free = own choice, rank = for stars, duel = against a friend. k = factor of the prize, nitro = bring a bottle along, gift = that bottle is free */
+/* the race that is on, or comes next. type: free = own choice, rank = for stars, duel = against a friend, long = the 24 hours. k = factor of the prize, nitro = bring a bottle along, gift = that bottle is free */
 let race={type:'free',road:0,level:DIFF[1][1],k:1,laps:0,nitro:false};
+/* the 24 hours: ten laps of the longest day circuit. from = hour of the start, set = laps a set of tyres lasts, turn = laps between two stops of a rival, say = what is told at which hour */
+const DAY={road:TRACKS.findIndex(t=>t.id==='lm'),laps:10,from:16,set:4.2,turn:3,say:[[20.6,'太陽快下山了'],[22.2,'天黑了，車燈打開'],[24,'半夜 12 點，還在跑！'],[29.9,'天亮了！'],[36,'中午 12 點，還有 4 小時']]};
+const passed=()=>24*clamp(R.d/(LAPS*LEN),0,1); // hours since the start: they pass with the distance, so that the last one ends at the finish line
 const take=o=>{if(Number.isInteger(o.diff))G.diff=clamp(o.diff,0,2);if(typeof o.sound==='boolean')G.sound=o.sound;G.track=Math.max(0,TRACKS.findIndex(t=>t.id===o.trk))};
 const mine=()=>({trk:TRACKS[G.track].id,car:S.car,rig:S.rig,diff:G.diff,sound:G.sound});
+const SAVE=6; // version of a race that is put away to go on later; older ones know nothing of the life of a set of tyres
 const stored=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
 const old=stored('speed-opt')||{};take(old);
 /* on the web page everybody has a place of their own in this browser: the guest, and every Google account that signed in here */
@@ -75,14 +79,14 @@ const keys={l:0,r:0,u:0,d:0,h:0,n:0}; // h = drift, n = nitro
 
 const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}; // in any order
 function grid(){
- const car=S.car,kit=S.kit[car]||{},look=Cars.word(car,kit),duel=race.type==='duel',lvl=race.level,pits=LAPS>1?1:0,o=[];
- const place=i=>({d:-6-7.5*i,x:i%2?-.45:.45}),when=LAPS>2?[1,2,1,2,2,1,2]:[1,1,0,1,1,0,1]; // lap after which a rival stops for tyres
+ const car=S.car,kit=S.kit[car]||{},look=Cars.word(car,kit),duel=race.type==='duel',long=race.type==='long',lvl=race.level,pits=LAPS>1?1:0,o=[];
+ const place=i=>({d:-6-7.5*i,x:i%2?-.45:.45}),when=long?[2,3,4,3,2,4,3]:LAPS>2?[1,2,1,2,2,1,2]:[1,1,0,1,1,0,1]; // lap after which a rival stops for tyres
  const field=mix(Cars.LIST.map((c,i)=>i).filter(i=>i!==car)).slice(0,7),spare=[0,1,2,3,4,5,6,7].filter(i=>i!==car&&!field.includes(i)),box=i=>i<8?i:spare.shift(); // other rivals every time. The first eight cars have a garage of their own, the rest move into the free ones
- const foe=(name,look,box,q,i,more)=>({name,id:Cars.read(look).id,look:String(look),box,col:Cars.hue(look),foe:1,len:LONG,d:q.d,x:q.x,tx:q.x,lv:0,slot:q.d,sx:q.x,s:0,v:0,top:MAX*(lvl||1)*(1-i*.016),fin:0,pd:0,row:7-i,ty:1,pit:0,go:0,wait:0,py:0,stop:pits*when[i],halt:3+(i*5%7)*.2,...more});
+ const foe=(name,look,box,q,i,more)=>({name,id:Cars.read(look).id,look:String(look),box,col:Cars.hue(look),foe:1,len:LONG,d:q.d,x:q.x,tx:q.x,lv:0,slot:q.d,sx:q.x,s:0,v:0,top:MAX*(lvl||1)*(1-i*.016),fin:0,pd:0,row:7-i,ty:1,pit:0,go:0,wait:0,py:0,stop:pits*when[i],turn:long?DAY.turn:0,halt:3+(i*5%7)*.2,...more});
  if(duel)o.push(foe(race.foe.n,race.foe.look,race.host?1:0,{d:-6,x:race.host?-.45:.45},0,{net:1,rig:race.foe.rig,board:race.foe.n,stop:0,halt:View.HALT,dr:0,on:0}));
  else FOES.forEach((name,i)=>o.push(foe(name,field[i],box(field[i]),place(i),i)));
  const q=duel?{d:-6,x:race.host?.45:-.45}:place(7),p=duel&&race.even?Store.EVEN:Store.perf(car,kit);
- R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
+ R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,life:(long?DAY.set:.62*LAPS)*LEN,...(long?{hour:DAY.from,told:0}:{}),ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
  plot();
 }
 const plot=()=>{ways=[...R.cars.filter(o=>o.foe),R].map((o,i)=>World.way(i,{d:o.slot,x:o.sx*HW}))};
@@ -129,7 +133,7 @@ function book(){ // ask for a stop, or take it back
  if(G.mode!=='race'||R.pit)return;if(!R.pits)return toast('這場只跑一圈，輪胎夠用');
  if(R.want){R.want=0;return toast('取消進站')}if(!can())return toast('最後一圈不用再進站');R.want=1;beep(700,.12);toast('這圈跑完就進站')}
 const grip=o=>1-.24*Math.pow(1-o.ty,1.4); // worn tyres make a car slower
-const wear=(o,dt,k=1)=>{if(R.pits)o.ty=Math.max(0,o.ty-o.v*dt*k/(.62*LAPS*LEN))};
+const wear=(o,dt,k=1)=>{if(R.pits)o.ty=Math.max(0,o.ty-o.v*dt*k/R.life)};
 
 /* ---------- simulation ---------- */
 const hold=d=>MAX*Math.min(1.3,.84/(.17*Math.max(.1,Math.abs(bend(d))))); // fastest pace for the bend at d without sliding
@@ -168,7 +172,7 @@ function step(dt){
  const auto=G.mode!=='race'||G.auto,I=auto?pilot():{s:keys.r-keys.l,u:keys.u||(touch&&!keys.d),d:keys.d,h:keys.h,n:keys.n},p=R.p;
  if(G.auto&&G.mode==='race'){let c=0;for(let z=0;z<190;z+=10)c=Math.max(c,Math.abs(bend(R.d+z)));I.n=R.nb&&R.t>3&&c<1.6?1:0}
  const all=[...R.cars,R],home=since(R.d);
- if(G.auto&&!R.want&&nextIn()===LAPS-1&&can())R.want=1;
+ if(G.auto&&!R.want&&(race.type==='long'?R.ty<.42:nextIn()===LAPS-1)&&can())R.want=1;
  if(G.mode==='race'&&free()&&(R.want&&can()&&home>IN&&home<LATE||home>-172&&home<-130&&R.x<-1.13&&R.v<90&&nextIn()<=LAPS)){R.pit=1;R.want=0;R.on=0;say('進站，限速 100')}
  if(R.pit)drive();else{
  const pct=R.v/MAX,c=bend(R.d),off=Math.abs(R.x)>1.04,fresh=grip(R);R.launch=Math.max(0,R.launch-dt);R.bump=Math.max(0,R.bump-dt);
@@ -178,7 +182,7 @@ function step(dt){
  // one bottle fills two bars. The second one comes when the first is empty, and wants a new press of the key
  if(!I.n)R.lock=0;else if(!R.nb&&!R.lock&&G.mode==='race'){R.lock=1;toast(R.used?'氮氣用完了':'這場沒帶氮氣')}
  R.on=I.n&&I.u&&R.nb&&!R.lock?1:0;
- if(R.on){if(!R.used){R.used=1;if(!race.gift){S.nitro=Math.max(0,S.nitro-1);keep()}}R.nos-=dt/p.burn;if(R.nos<=0){R.nb--;R.on=0;R.lock=1;R.nos=R.nb?1:0;toast(R.nb?'第一條用完，第二條滿了':'氮氣用完了');if(R.nb)beep(990,.2)}}
+ if(R.on){if(!R.used){R.used=1;if(!race.gift){S.nitro=Math.max(0,S.nitro-1);keep()}long.put()}R.nos-=dt/p.burn;if(R.nos<=0){R.nb--;R.on=0;R.lock=1;R.nos=R.nb?1:0;toast(R.nb?'第一條用完，第二條滿了':'氮氣用完了');if(R.nb)beep(990,.2)}}
  if(Math.abs(R.dr)>.5&&G.mode==='race')R.slide+=R.v*dt;else if(R.slide){if(R.slide>=25){R.slid+=R.slide;toast('甩尾 '+Math.round(R.slide)+' 公尺')}R.slide=0}
  let top=MAX*Math.min(p.cap||9,p.v*(R.on?1+p.boost:1)*fresh);if(off)top=MAX*.42;if(drift)top=Math.min(top,MAX*.95*p.v);wear(R,dt,(1+Math.abs(R.dr)*.9+(off?1:0))*p.wear);
  if(R.v>top)R.v=Math.max(top,R.v-MAX*(off?.75:.28)*dt);
@@ -194,11 +198,12 @@ function step(dt){
   const add=race.type==='duel'?Math.max(0,Duel.time()-R.t):dt;R.t+=add;R.lapT+=add; // against a friend the real clock counts
   const L=clamp(Math.floor(R.d/LEN)+1,1,LAPS+1);
   if(L>R.lap){const late=since(R.d)/Math.max(9,R.v),lt=R.lapT-late;R.laps.push(lt);R.lapT=late;R.lap=L;
-   if(L>LAPS){R.fin=R.t-late;finish()}else if(!R.pit){toast(L===LAPS?'最後一圈！':'第 '+(L-1)+' 圈 '+fmt(lt));beep(660,.25)}}
+   if(L>LAPS){R.fin=R.t-late;finish()}else if(!R.pit){toast(L===LAPS?'最後一圈！':'第 '+(L-1)+' 圈 '+fmt(lt));beep(660,.25)}long.put()}
+  if(race.type==='long'){const q=DAY.say[R.told];if(q&&DAY.from+passed()>=q[0]){R.told++;toast(q[1])}}
  }
  for(const o of R.cars){
   if(o.net){Duel.move(o,dt);contact(o);o.pd=near(o);continue}
-  if(o.stop&&!o.pit&&G.mode==='race'&&Math.floor(o.d/LEN)+1===o.stop){const s=since(o.d);if(s>IN&&s<LATE){o.pit=1;o.stop=0}}
+  if(o.stop&&!o.pit&&G.mode==='race'&&Math.floor(o.d/LEN)+1===o.stop){const s=since(o.d);if(s>IN&&s<LATE){o.pit=1;o.stop=o.turn&&o.stop+o.turn<LAPS?o.stop+o.turn:0}}
   if(o.pit){stop(o,o.box,dt,all);contact(o);o.pd=near(o);o.tx=o.x;o.lv=0;continue}
   let want=o.top*grip(o);wear(o,dt);
   if(o.foe){
@@ -261,7 +266,7 @@ function size(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2,Ma
 let toastT=0;const toast=s=>{if(G.mode!=='race')return;$('toast').textContent=s;$('toast').style.opacity=1;toastT=1.5};
 function show(){
  const m=G.mode,drive=m==='race'||m==='count'||m==='form',play=drive||m==='pause',home=m==='menu';
- $('film').hidden=m!=='film';$('hud').hidden=!play;$('pau').hidden=!drive;$('pit').hidden=!play||!R.pits;$('paused').hidden=m!=='pause'&&!(asked&&drive);$('done').hidden=m!=='done'||!ready;$('load').hidden=m!=='load';$('pads').classList.toggle('on',drive);
+ $('film').hidden=m!=='film';$('hud').hidden=!play;$('pau').hidden=!drive;$('pit').hidden=!play||!R.pits;$('clk').hidden=!play||R.hour===undefined;$('paused').hidden=m!=='pause'&&!(asked&&drive);$('done').hidden=m!=='done'||!ready;$('load').hidden=m!=='load';$('pads').classList.toggle('on',drive);
  if(!home)for(const i of['home','mode','panel','tag','gift'])$(i).hidden=true;document.body.classList.toggle('room',home)}
 /* the lettering on boards, trucks and shops is painted into pictures, so its typeface has to be there first */
 let type;const fonts=()=>type??=Promise.race([Promise.all([['900 90px "Noto Sans TC"',World.WORDS+Cars.LIST.map(c=>c.name).join('')+FOES.join('')+'極速車隊你'],['italic 800 90px "Barlow Condensed"','0123456789GTRK+.']].map(a=>document.fonts.load(...a))).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
@@ -270,26 +275,35 @@ const paint=()=>new Promise(r=>{requestAnimationFrame(()=>setTimeout(r))});
 /* full = with the film of the trucks. A second run on the same road goes straight to the container */
 async function start(full){
  if(!Cars.ready()||G.mode==='load')return;
- if(race.type==='rank')Lobby.raced();build(race.road,race.laps);grid();for(const k in keys)keys[k]=0;audio();document.activeElement?.blur();save();last.say=null;asked=ready=false;
+ if(race.type==='rank')Lobby.raced();if(race.type==='long')long.drop();build(race.road,race.laps);grid();for(const k in keys)keys[k]=0;audio();document.activeElement?.blur();save();last.say=null;asked=ready=false;
  G.mode='load';bar(.04);show();Pals.hello();await paint();await fonts();await View.enter(R,{track:race.road,look:R.look,rig:S.rig,small:touch},bar);plan();
  G.mode='film';if(race.type==='duel'&&Duel.dead)return Duel.gone();
  if(full!==true)skip();show();if(G.mode==='film')$('skip').focus({preventScroll:true})}
 const PHASE=['貨櫃車進場，一台載一台車','放下尾門','對手出車','輪到你了'];
 function skip(){if(G.mode!=='film')return;quiet=true;while(!arrive(1/30));quiet=false;for(const k in keys)keys[k]=0;document.activeElement?.blur();show()}
+/* the 24 hours take long. Every few seconds the race is put away, so it can go on from there, also after the page was closed */
+const long={due:0,key:()=>spot('speed-24h'),
+ put(){if(race.type!=='long'||R.fin||!(G.mode==='race'||G.mode==='pause'&&G.was==='race'))return;this.due=5;try{localStorage.setItem(this.key(),JSON.stringify({v:SAVE,race,R}))}catch{}},
+ get(){const q=stored(this.key()),s=q?.R;return q?.v===SAVE&&q.race?.type==='long'&&q.race.road===DAY.road&&s&&Number.isFinite(s.d)&&Number.isFinite(s.t)&&s.cars?.length===FOES.length?q:null},
+ drop(){try{localStorage.removeItem(this.key())}catch{}}};
+/* an interrupted race is set up again. It waits until the player goes on */
+async function resume(q){
+ race=q.race;build(race.road,race.laps);grid();R=q.R;plot();for(const k in keys)keys[k]=0;last.say=null;asked=ready=false;G.mode='load';bar(.04);show();Pals.hello();
+ await paint();await fonts();await View.enter(R,{track:race.road,look:R.look,rig:S.rig,small:touch},bar);plan();G.was='race';G.mode='race';pause(true)}
 /* back in the lobby */
 const plain=()=>({type:'free',road:G.track,level:DIFF[G.diff][1],k:DIFF[G.diff][2],laps:0,nitro:false});
 function menu(to='home',arg){last.say=null;asked=ready=false;Duel.close();race=plain();build(G.track);grid();G.mode='menu';show();Lobby.go(to,arg);Pals.hello();if(cloud.far){cloud.take();cloud.push()}}
 function pause(on){
  const m=G.mode,t=race.type,live=m==='race'||m==='count'||m==='form';
- if(on&&live){put('zT',t==='duel'?'要離開嗎':'暫停');put('zP',t==='duel'?'1 對 1 不能暫停，比賽還在跑。現在離開就算輸。':t==='rank'?(S.rank.n<3?'排位賽不能重新開始。現在離開算最後一名，青銅不扣星。':'排位賽不能重新開始。現在離開算最後一名，扣一顆星。'):'比賽停在這裡。');$('re1').hidden=t!=='free';put('qu1',t==='free'?'回大廳':'離開比賽')}
+ if(on&&live){put('zT',t==='duel'?'要離開嗎':'暫停');put('zP',t==='duel'?'1 對 1 不能暫停，比賽還在跑。現在離開就算輸。':t==='rank'?(S.rank.n<3?'排位賽不能重新開始。現在離開算最後一名，青銅不扣星。':'排位賽不能重新開始。現在離開算最後一名，扣一顆星。'):t==='long'?'進度存好了。關掉網頁也沒關係，下次按「接著跑」從這裡繼續。':'比賽停在這裡。');$('re1').hidden=t!=='free';put('qu1',t==='free'||t==='long'?'回大廳':'離開比賽')}
  if(t==='duel'){asked=!!on&&live;show();return}
- if(on&&live){G.was=m;G.mode='pause';ac?.suspend();show();$('res').focus()}
+ if(on&&live){G.was=m;G.mode='pause';long.put();ac?.suspend();show();$('res').focus()}
  else if(!on&&m==='pause'){G.mode=G.was||'race';if(G.sound)ac?.resume();for(const k in keys)keys[k]=0;document.activeElement?.blur();show()}}
 function quit(){ // leaving a race that counts has its price
  if(G.sound)ac?.resume();const t=race.type,live=G.mode!=='done';
  if(live&&t==='rank'){Store.book(S,{mode:'rank',road:TRACKS[race.road].id,place:8,t:R.t,km:Math.max(0,R.d)/1000,drift:R.slid});const d=Store.ranked(S,8);keep();menu('rank');Lobby.note(d?'中途離開，扣一顆星':'中途離開，算最後一名');return}
- if(live&&t==='duel')Duel.leave();menu()}
-function again(){const t=race.type,c=race.foe?.c;if(t==='rank')menu('rank');else if(t==='duel')menu('friends',{duel:c});else{race.nitro=S.take&&S.nitro>0;start()}}
+ if(live&&t==='duel')Duel.leave();if(t==='long')return menu(live?'long':'home');menu()}
+function again(){const t=race.type,c=race.foe?.c;if(t==='rank')menu('rank');else if(t==='duel')menu('friends',{duel:c});else if(t==='long')menu('long');else{race.nitro=S.take&&S.nitro>0;start()}}
 
 /* ---------- after the finish: prize, stars, record ---------- */
 const {h}=Lobby;
@@ -302,10 +316,10 @@ function result(q){
  put('re2',q.next);ready=true;G.mode='done';show();Pals.hello();setTimeout(()=>{if(G.mode==='done'&&$('call').hidden)$('re2').focus({preventScroll:true})},600)}
 function finish(){
  if(R.slide>=25)R.slid+=R.slide;R.slide=0;if(race.type==='duel')return Duel.finish();
- const road=TRACKS[race.road].id,ranked=race.type==='rank',place=rank(),fast=Math.min(...R.laps),key=road+(ranked?'r':G.diff),old=best[key],rec=!old||R.fin<old.t,km=LAPS*LEN/1000;
+ const road=TRACKS[race.road].id,ranked=race.type==='rank',whole=race.type==='long',place=rank(),fast=Math.min(...R.laps),key=road+(ranked?'r':whole?'24h'+race.diff:G.diff),old=best[key],rec=!old||R.fin<old.t,km=LAPS*LEN/1000;
  best[key]={t:old?Math.min(old.t,R.fin):R.fin,l:old?Math.min(old.l,fast):fast};
- const pay=Store.wage({place,km,k:race.k,drift:R.slid,rec:rec&&!!old});S.coins+=pay.all;Store.book(S,{mode:race.type,road,place,t:R.fin,km,drift:R.slid,coins:pay.all});const stars=ranked?Store.ranked(S,place):null;keep();
- beep(place<=3?1046:520,.7);result({title:place===1?'冠軍！':'第'+'一二三四五六七八'[place-1]+'名',text:'最快單圈 '+fmt(fast)+(!old?'，第一次在這裡留下紀錄':rec?'，刷新自己的最佳時間':'，自己最佳 '+fmt(old.t)),stars,pay,next:ranked?'再排一場':'再跑一次',
+ const pay=Store.wage({place,km,k:race.k,drift:R.slid,rec:rec&&!!old,whole});if(whole)long.drop();S.coins+=pay.all;Store.book(S,{mode:race.type,road,place,t:R.fin,km,drift:R.slid,coins:pay.all});const stars=ranked?Store.ranked(S,place):null;keep();
+ beep(place<=3?1046:520,.7);result({title:place===1?'冠軍！':'第'+'一二三四五六七八'[place-1]+'名',text:(whole?'24 小時跑完了！':'')+'最快單圈 '+fmt(fast)+(!old?'，第一次在這裡留下紀錄':rec?'，刷新自己的最佳時間':'，自己最佳 '+fmt(old.t)),stars,pay,next:ranked?'再排一場':'再跑一次',
   list:[{name:S.name,col:Cars.hue(R.look),t:R.fin,me:1},...R.cars.map(o=>({name:o.name,col:o.col,t:o.fin||R.fin+Math.max(.05,(LAPS*LEN-o.d)/(o.top*.95))}))].sort((a,b)=>a.t-b.t)})}
 
 /* ---------- against a friend: both compute their own car and tell the other side where it is ---------- */
@@ -362,6 +376,7 @@ return{open,close,move,finish,frame:dt=>{sim=now()-dt*1000},gone,leave,ready(){p
 })();
 
 /* ---------- display ---------- */
+const clockT=h=>{const m=Math.floor(h*60+.001)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
 const last={};const put=(i,v)=>{if(last[i]!==v)$(i).textContent=last[i]=v};
 const tyrI=$('tyr').querySelector('i'),nosI=[...$('nos').querySelectorAll('i')];
 /* little map: the outline is drawn once per circuit, the cars on top of it every frame */
@@ -385,6 +400,7 @@ let told=0;function board(dt){if((told-=dt)>0||Math.abs(near({d:0}))>1500)return
 function hud(dt){
  if($('hud').hidden)return;
  put('pN',rank());put('pA','/'+(R.cars.length+1));put('lN',LAPS>1?'第 '+Math.min(LAPS,R.lap)+' / '+LAPS+' 圈':'還有 '+(Math.max(0,LEN-Math.max(0,R.d))/1000).toFixed(1)+' 公里');put('tU',corner());put('tN',fmt(R.t));put('bN','本圈 '+fmt(R.lapT));put('sN',Math.round(R.v/MAX*300));map();
+ if(R.hour!==undefined){put('cT',clockT(R.hour));const n=R.hour<6||R.hour>=21.7?'night':'';if(last.moon!==n)$('clk').className='plate '+(last.moon=n)}
  // two bars of nitro. The second one waits, dimmed, until the first is empty
  nosI[0].style.transform='scaleX('+(R.nb===2?R.nos:0).toFixed(3)+')';nosI[1].style.transform='scaleX('+(R.nb===2?1:R.nb?R.nos:0).toFixed(3)+')';const none=!R.nb;$('nos').className='bar'+(R.on?' on':'')+(R.nb===2?' two':none?' none':'');$('kN').classList.toggle('none',none);
  tyrI.style.transform='scaleX('+R.ty.toFixed(3)+')';const ask=can();$('tyr').className='bar'+(R.ty<.25?' low':R.ty<.5?' mid':'');$('pit').className=R.want||R.pit?'set':ask&&R.ty<.45?'ask':'';$('pit').disabled=!ask;put('pB',R.pit?'進站中':R.want?'取消進站':ask?(touch?'進站':'P 進站'):'不用再進站');
@@ -424,19 +440,18 @@ function showroom(dt){
  Cars.show(q.look,eye.yaw+spin,W,H,dpr,(eye.x-W/2)/(W/2),{fit:eye.fit,use:eye.use,pitch:eye.pitch,oy:-(eye.y-H/2)/(H/2),f:[eye.fx,eye.fy,eye.fz],hall:TRACKS[q.hall]?.id,quick:calm,...(q.look.startsWith('rig')?{car:Cars.word(S.car,S.kit[S.car])}:{})})}
 
 /* ---------- boot ---------- */
-const SAVE=5; // version of the race state kept over a page update; older ones know nothing of bottles and parts
 function boot(saved){
  if(saved?.opt)take(saved.opt);if(saved?.save&&(saved.save.at||0)>S.at)S=Store.mend(saved.save);
  const able=Cars.init($('stage'))&&View.init();if(!able){$('no3d').hidden=false;$('bStart').disabled=true}
  sound();size();
- Lobby.init(S,{G,TRACKS,DIFF,get best(){return best},fmt,keep,save,calls:()=>Pals.calls,hello:()=>Pals.hello(),pack:()=>Store.pack(S,best),friends:Pals.panel,online:Pals.start,start(o){race=o;start(true)},click:()=>tune([[520,0,.06]],.07),ding:()=>tune([[880,0,.12],[1320,.07,.22]]),fanfare:()=>tune([[523,0,.16],[659,.11,.16],[784,.22,.16],[1046,.33,.5]],.16)});
+ Lobby.init(S,{G,TRACKS,DIFF,get best(){return best},fmt,keep,save,calls:()=>Pals.calls,hello:()=>Pals.hello(),pack:()=>Store.pack(S,best),friends:Pals.panel,online:Pals.start,start(o){race=o;start(true)},DAY,long,clock:clockT,resume(){const q=long.get();if(q&&Cars.ready()&&G.mode==='menu'){audio();resume(q)}},click:()=>tune([[520,0,.06]],.07),ding:()=>tune([[880,0,.12],[1320,.07,.22]]),fanfare:()=>tune([[523,0,.16],[659,.11,.16],[784,.22,.16],[1046,.33,.5]],.16)});
  Pals.init(()=>S,{roads:TRACKS,road:()=>G.track,keep,bottle:Lobby.bottle,note:t=>{if(G.mode==='menu'||G.mode==='done')Lobby.note(t)},busy:()=>G.mode!=='menu'&&G.mode!=='done',race:Duel.open,lost:Duel.lost,idle:home,bring(q){S=Store.merge(S,q.save);best=quick(best,q.best);keep();Lobby.renew(S)},clear(){if(own)try{localStorage.removeItem('speed-save');localStorage.removeItem('speed-best-3d')}catch{}},bell:()=>tune([[784,0,.2],[1046,.16,.2],[784,.5,.2],[1046,.66,.4]],.16),redraw(){if(G.mode==='menu'){Lobby.top();if(Lobby.at==='friends')Lobby.draw()}}});
- if(saved?.R&&saved.race&&saved.v===SAVE&&able){race=saved.race;build(race.road,race.laps);grid();R=saved.R;plot();G.mode='load';show();fonts().then(()=>View.enter(R,{track:race.road,look:R.look,rig:S.rig,small:touch},bar)).then(()=>{plan();G.was='race';G.mode='race';pause(true)})}else menu();
+ if(saved?.R&&saved.race&&saved.v===SAVE&&able)resume(saved);else menu();
  Account.open({note:t=>{if(G.mode==='menu'||G.mode==='done')Lobby.note(t)},changed(){if(G.mode==='menu'){Lobby.top();if(Lobby.at==='me'||Lobby.at==='friends')Lobby.draw()}},
   enter:(id,doc)=>cloud.enter(id,doc),leave(){Pals.stop();return cloud.leave()},flush:()=>Promise.all([Pals.stop(),cloud.flush()]),welcome:Pals.welcome,outside:Pals.outside});
  Pals.arrive();cloud.open();
- const picture=(dt,raw=dt)=>{const held=G.mode==='pause';View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
- window.game={G,step,picture,get R(){return R},get S(){return S},get race(){return race},set race(v){race=v},start,skip,menu,keys,book,LEN:()=>LEN,rank,keep,Duel,prep(o){race={...plain(),...o};build(race.road,race.laps);grid();G.mode='film'}}; // prep: a race without pictures, for tests
+ const picture=(dt,raw=dt)=>{const held=G.mode==='pause';if(race.type==='long'){R.hour=(DAY.from+passed())%24;if(G.mode==='race'&&(long.due-=raw)<0)long.put()}View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
+ window.game={G,step,picture,get R(){return R},get S(){return S},get race(){return race},set race(v){race=v},start,skip,menu,keys,book,long,resume,LEN:()=>LEN,rank,keep,Duel,prep(o){race={...plain(),...o};build(race.road,race.laps);grid();G.mode='film'}}; // prep: a race without pictures, for tests
  let t0=performance.now();
  const tick=t=>{requestAnimationFrame(tick);const raw=Math.max(0,(t-t0)/1000),dt=Math.min(race.type==='duel'?.5:.05,raw);t0=t;if(window.game.hold)return; // against a friend lost time has to be caught up
   if(G.mode!=='pause'&&G.mode!=='load'){if(race.type==='duel')Duel.frame(dt);const n=Math.ceil(dt/.0167);for(let i=0;i<n;i++)step(dt/n)}

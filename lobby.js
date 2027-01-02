@@ -49,8 +49,8 @@ me:{title:'戰績',draw(b){
   h('div',{},h('label',{for:'nick'},'名字'),h('input',{id:'nick',k:'nick',type:'text',value:S.name,maxlength:10,autocomplete:'off',spellcheck:'false',onchange:e=>{S.name=Store.nick(e.target.value);e.target.value=S.name;keep();api.hello()},onkeydown:e=>{if(e.key==='Enter')e.target.blur()}}),Net.KIND==='room'?h('p',{},'好友代碼 ',h('b',{},S.id)):Account.st==='in'&&h('p',{},'朋友搜尋這個名字就能找到你')),
   h('div',{cls:'tier'},Art.badge(t),h('span',{cls:'ink'},t.name))),account(),
   h('dl',{cls:'facts'},rows.map(([a,v])=>h('div',{},h('dt',{},a),h('dd',{},v)))),
-  h('h3',{},'各賽道最佳成績'),h('ul',{cls:'rows'},api.TRACKS.map(r=>{const l=[0,1,2,'r'].map(d=>[d,api.best[r.id+d]]).filter(q=>q[1]).sort((x,y)=>x[1].t-y[1].t)[0];return h('li',{},h('span',{},r.name),l?[h('small',{},l[0]==='r'?'排位':api.DIFF[l[0]][0]),h('b',{},api.fmt(l[1].t))]:h('small',{},'還沒跑過'))})),
-  ...(S.log.length?[h('h3',{},'最近的比賽'),h('ul',{cls:'rows'},S.log.map(l=>{const r=api.TRACKS.find(q=>q.id===l.r);return h('li',{},h('span',{},(r?r.name:'')+(l.w?' 對 '+l.w:'')),h('small',{},{free:'一般場',rank:'排位',duel:'1 對 1'}[l.m]||''),h('b',{},l.m==='duel'?(l.p===1?'勝':'敗'):'第 '+l.p+' 名'))}))]:[]))}},
+  h('h3',{},'各賽道最佳成績'),h('ul',{cls:'rows'},[...api.TRACKS,{id:'lm24h',name:'薩爾特 24 小時'}].map(r=>{const l=[0,1,2,'r'].map(d=>[d,api.best[r.id+d]]).filter(q=>q[1]).sort((x,y)=>x[1].t-y[1].t)[0];return h('li',{},h('span',{},r.name),l?[h('small',{},l[0]==='r'?'排位':api.DIFF[l[0]][0]),h('b',{},api.fmt(l[1].t))]:h('small',{},'還沒跑過'))})),
+  ...(S.log.length?[h('h3',{},'最近的比賽'),h('ul',{cls:'rows'},S.log.map(l=>{const r=api.TRACKS.find(q=>q.id===l.r);return h('li',{},h('span',{},(r?r.name:'')+(l.w?' 對 '+l.w:'')),h('small',{},{free:'一般場',rank:'排位',duel:'1 對 1',long:'耐力賽'}[l.m]||''),h('b',{},l.m==='duel'?(l.p===1?'勝':'敗'):'第 '+l.p+' 名'))}))]:[]))}},
 
 faces:{title:'頭像',up:'me',draw(b){
  const from={day:'活動中心每日領取',goal:'完成活動中心的挑戰',free:''};
@@ -88,6 +88,16 @@ free:{title:'一般場',draw(b,f){
   h('h3',{},'對手強度'),tabs(api.DIFF.map((d,i)=>[i,d[0]]),api.G.diff,i=>{api.G.diff=i;api.save();draw()}),bottle(),
   h('p',{cls:'hint'},q?'最佳成績 '+api.fmt(q.t)+'，最快單圈 '+api.fmt(q.l):'這條賽道還沒有紀錄，來當第一個。'));
  f.append(h('button',{type:'button',cls:'go',k:'start',on:()=>api.start({type:'free',road:api.G.track,level:api.DIFF[api.G.diff][1],k:api.DIFF[api.G.diff][2],laps:0,nitro:S.take&&S.nitro>0})},'出發'))}},
+
+long:{title:'耐力賽',up:'mode',draw(b,f){ // the 24 hours: first the race that waits to go on, if there is one
+ const r=api.TRACKS[api.DAY.road],n=api.DAY.laps,q=arg.fresh?null:api.long.get(),old=api.best[r.id+'24h'+api.G.diff],big=(a,t)=>h('div',{cls:'roadbig night'},h('small',{},a),h('b',{},r.name),h('span',{},t));
+ if(q){const s=q.R,lap=Math.min(n,s.lap);b.append(big('利曼 24 小時，還沒跑完','第 '+lap+' 圈，一共 '+n+' 圈'),
+   h('dl',{cls:'facts'},[['比賽裡的時間',api.clock(s.hour)],['名次','第 '+(1+s.cars.filter(o=>o.fin||o.d>s.d).length)+' 名'],['已經跑了',api.fmt(s.t)],['輪胎','剩 '+Math.round(s.ty*100)+'%'],['車',Cars.LIST[Cars.read(s.look).id].name],['對手',api.DIFF[q.race.diff]?.[0]||'']].map(([a,v])=>h('div',{},h('dt',{},a),h('dd',{},v)))),h('p',{cls:'hint'},'從停下來的地方接著跑。'));
+  f.append(h('button',{type:'button',cls:'go',k:'start',on:()=>api.resume()},'接著跑'),h('button',{type:'button',cls:'alt',k:'fresh',on:()=>{arg={fresh:true};draw(true)}},'重新開始'));return}
+ b.append(big('利曼 24 小時',Math.round(r.len*n/1000)+' 公里，'+n+' 圈'),h('ul',{cls:'rules one'},[['白天到黑夜','下午 4 點開到隔天下午 4 點'],['輪胎','一組大約跑 4 圈，要進站換'],['要多久','大約 20 到 45 分鐘，看你的車'],['中途離開','會存進度，可以接著跑']].map(([a,v])=>h('li',{},h('span',{},a),h('b',{},v)))),
+  h('h3',{},'對手強度'),tabs(api.DIFF.map((d,i)=>[i,d[0]]),api.G.diff,i=>{api.G.diff=i;api.save();draw()}),bottle(),
+  h('p',{cls:'hint'},arg.fresh&&api.long.get()?'按出發就從頭開始，上次的進度會不見。':old?'最佳成績 '+api.fmt(old.t)+'，最快單圈 '+api.fmt(old.l):'還沒有紀錄。跑完 10 圈，金幣很多！'));
+ f.append(h('button',{type:'button',cls:'go',k:'start',on:()=>api.start({type:'long',road:api.DAY.road,level:api.DIFF[api.G.diff][1],k:api.DIFF[api.G.diff][2],diff:api.G.diff,laps:n,nitro:S.take&&S.nitro>0})},'出發'))}},
 
 rank:{title:'排位',draw(b,f){
  const t=Store.tier(S.rank.n),r=api.TRACKS[drawn()],next=Store.TIERS[t.i+1];
@@ -140,7 +150,7 @@ function draw(head){
  b.replaceChildren();f.replaceChildren();v.draw(b,f);f.hidden=!f.childNodes.length;b.scrollTop=y;
  if(k&&document.activeElement===document.body){const n=document.querySelector(`#panel [data-k="${CSS.escape(k)}"]`)||$('back');n.focus({preventScroll:true});if(c&&n.type==='text')n.setSelectionRange(...c)}}
 function go(to,a={},keepFrom){
- if(!keepFrom&&at==='home')from=document.activeElement?.id||null;at=to;arg=a;if(to==='mode')$('mode').style.setProperty('--hall',`url(img/hall-${api.TRACKS[api.G.track].id}.webp)`);const v=VIEW[to];
+ if(!keepFrom&&at==='home')from=document.activeElement?.id||null;at=to;arg=a;if(to==='mode'){const q=api.long.get();$('mL').textContent=q?'還沒跑完：第 '+Math.min(api.DAY.laps,q.R.lap)+' 圈，'+api.clock(q.R.hour)+'。點進來接著跑':'利曼 24 小時：跑 '+api.DAY.laps+' 圈，從白天開到隔天'}if(to==='mode')$('mode').style.setProperty('--hall',`url(img/hall-${api.TRACKS[api.G.track].id}.webp)`);const v=VIEW[to];
  $('home').hidden=to!=='home';$('mode').hidden=to!=='mode';$('panel').hidden=!v;$('tag').hidden=to!=='home';document.body.dataset.at=to;
  if(v){$('pT').textContent=v.title;$('panel').className=to;draw(true);focus()}else if(to==='mode')$('mFree').focus({preventScroll:true});else{top();if(from)$(from)?.focus({preventScroll:true})}
  api.look?.()}
@@ -152,7 +162,7 @@ function back(){ // one step back; false when there is none
 /* ---------- what the showroom shows ---------- */
 const AIM={w:{f:[-1.75,.86,0],yaw:2.45,fit:4.3,pitch:.2},r:{f:[1.3,.42,0],yaw:-.42,fit:3.3,pitch:.1},a:{yaw:-.5,fit:5.6,pitch:.15},j:{f:[-2,.6,0],yaw:2.15,fit:3.6,pitch:.15}};
 function scene(){
- const base={look:Cars.word(S.car,kit()),hall:at==='rank'?drawn():api.G.track,f:[0,.42,0],yaw:-.72,fit:6.1,pitch:.085,turn:true};
+ const base={look:Cars.word(S.car,kit()),hall:at==='rank'?drawn():at==='long'?api.DAY.road:api.G.track,f:[0,.42,0],yaw:-.72,fit:6.1,pitch:.085,turn:true};
  if(at==='event')return{...base,look:String(S.day.n<7?8:S.car)};
  if(at==='shop'&&(arg.tab||'car')==='car')return{...base,look:arg.pick===S.car?base.look:String(arg.pick??S.car)};
  if(at==='garage'&&arg.tab==='rig')return{...base,look:'rig'+S.rig,fit:14.2,y:1.9};
@@ -169,7 +179,7 @@ function init(save,a){
  S=save;api=a;
  const ic={bEvent:'event',bShop:'shop',bGarage:'garage',bFriends:'friends'};for(const i in ic){$(i).prepend(Art.icon(ic[i]));$(i).onclick=()=>go(ic[i])}
  $('me').onclick=()=>go('me');$('purse').onclick=()=>go('shop',{tab:'nitro'});$('pC').before(Art.icon('coin'));$('pB2').before(Art.icon('nitro'));$('back').prepend(Art.icon('back'));$('back').onclick=back;$('mBack').prepend(Art.icon('back'));$('mBack').onclick=back;
- $('bStart').onclick=()=>{api.click();go('mode')};$('mFree').onclick=()=>{api.click();go('free')};$('mRank').onclick=()=>{api.click();go('rank')};
+ $('bStart').onclick=()=>{api.click();go('mode')};$('mFree').onclick=()=>{api.click();go('free')};$('mRank').onclick=()=>{api.click();go('rank')};$('mLong').onclick=()=>{api.click();go('long')};
  const b=$('body'),mine=f=>e=>{if(press&&e.pointerId===press.id)f(e)};b.addEventListener('pointerdown',e=>{const k=e.target.closest('.tile')?.dataset.k;if(k?.startsWith('c-'))hold(e,+k.slice(2))});
  addEventListener('pointermove',mine(e=>{if(!e.buttons||Math.hypot(e.clientX-press.x,e.clientY-press.y)>60)drop()}));for(const t of['pointerup','pointercancel'])addEventListener(t,mine(drop));addEventListener('blur',drop);document.addEventListener('visibilitychange',drop);
  b.addEventListener('touchmove',e=>{if(press&&e.cancelable&&performance.now()-press.t>400)e.preventDefault()},{passive:false});addEventListener('contextmenu',e=>{if(press)e.preventDefault()}); // a finger never lies quite still: the list must not run away under it

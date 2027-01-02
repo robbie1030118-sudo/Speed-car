@@ -5,7 +5,8 @@ const TAU=Math.PI*2,HW=World.HW,PIT=World.PIT,TOP=62; // TOP = m/s shown as 300 
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t)};
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let gl,S,cam,W,sun,sunDir; // renderer, scene, camera, venue, light
+let gl,S,cam,W,sun,sunDir,sky; // renderer, scene, camera, venue, light of the sun, its direction, light of the sky
+let dark=0,hour=null,head=null,flood=null,beam=null,gloss=[]; // how dark it is (0 to 1). Only in the 24 hours: light of this moment, lamp of the player's car, floodlight, patch of light on the road, materials of the cars
 let cars=[],me=null,trucks=[],ways=[],paint=null;
 let smoke,glow,marks,rush=null,beamM=null,crew=null;
 let clock=0,shake=0,camX=0,turn=0,width=1,height=1,base=1,pv=0;
@@ -23,19 +24,47 @@ function pace(ms){
 }
 
 /* ---------- venue, light, fog ---------- */
-const toss=o=>{o.removeFromParent();o.geometry.dispose();o.material.map?.dispose();o.material.dispose();o.dispose?.()};
-async function venue(ti,small,step){
- if(W&&World.cur===W&&W.ti===ti)return;
- if(S){leave();for(const o of[smoke.o,glow.o,marks.o,rush])if(o)toss(o);sun.dispose()}
- W=await World.build(ti,gl,{small,step});S=new THREE.Scene();S.add(W.group,W.sky.dome);S.environment=W.sky.env;S.fog=new THREE.FogExp2(W.T.fog[0],W.T.fog[1]);
- const h=W.T.hemi;S.add(new THREE.HemisphereLight(h[0],h[1],h[2]));
+const toss=o=>{o.removeFromParent();o.geometry.dispose();o.material.map?.dispose();o.userData.own?.dispose();o.material.dispose();o.dispose?.()};
+const same=(ti,long)=>W&&World.cur===W&&W.ti===ti&&!W.hours===!long;
+async function venue(ti,small,step,long){
+ if(same(ti,long))return;
+ if(S){leave();for(const o of[smoke.o,glow.o,marks.o,rush,beam])if(o)toss(o);sun.dispose();head?.dispose();flood?.dispose()}
+ W=await World.build(ti,gl,{small,step,long});dark=W.T.night?1:0;hour=head=flood=beam=null;beamM?.color.setScalar(1);S=new THREE.Scene();S.add(W.group,W.sky.dome);S.environment=W.sky.env;S.fog=new THREE.FogExp2(W.T.fog[0],W.T.fog[1]);
+ const h=W.T.hemi;sky=new THREE.HemisphereLight(h[0],h[1],h[2]);S.add(sky);
  sun=new THREE.DirectionalLight(W.T.sunC,W.T.sunI);sunDir=new THREE.Vector3(...W.T.sun).normalize();
  if(!W.T.night){sun.castShadow=q.shadow;const n=small?1024:2048,c=sun.shadow.camera;sun.shadow.mapSize.set(n,n);c.left=c.bottom=-60;c.right=c.top=60;c.near=1;c.far=420;sun.shadow.bias=-.0004;sun.shadow.normalBias=.04}
  S.add(sun,sun.target);
  cam??=new THREE.PerspectiveCamera(60,1,.35,7000);S.add(cam);
  smoke=new Cloud(260,false);glow=new Cloud(160,true);marks=new Marks(360);S.add(smoke.o,glow.o,marks.o);
  rush=rushLines();cam.add(rush);
+ if(W.hours){head=new THREE.SpotLight('#fff6e6',0,210,.52,1,1);flood=new THREE.PointLight('#e9efff',0,300,1.1);beam=patch();S.add(head,head.target,flood,beam)}
 }
+/* the 24 hours: everything takes the light of this hour. The lamps of the cars come on as it gets dark */
+function shineAs(h){
+ hour=W.hours(h);const l=hour;dark=l.lamps;sunDir.copy(l.dir);sun.color.copy(l.col);sun.intensity=l.int;sky.color.copy(l.sky);sky.groundColor.copy(l.ground);sky.intensity=l.hint;S.fog.density=l.dens;
+ if(Math.abs(l.car-(gloss.by??-9))>.006){gloss.by=l.car;for(const m of gloss)m.envMapIntensity=l.car}
+ if(beamM)beamM.color.setScalar(dark);beam.visible=dark>.01;
+}
+/* the floodlight stands where the next lit stretch of the circuit is. Between two of them it is out, so nobody sees it move */
+function floodlight(d){
+ if(!hour)return;const L=World.path(W.ti).L;let q=null,g=1e9;for(const z of W.zones){let a=Math.abs(((z.d-d)%L+L)%L);a=Math.min(a,L-a)-z.r;if(a<g){g=a;q=z}}
+ const k=ss(190,10,g);flood.position.set(...q.p);flood.intensity=dark*52*k;head.intensity=dark*(95-45*k);beam.material.uniforms.k.value=dark*(1-.5*k)}
+/* the player's headlights on the road: a strip that lies on it and reaches straight ahead of the car. It carries the picture of the road itself, so what it shows is asphalt and white lines, and grass beside them */
+const REACH=i=>2+118*(i/22)**1.7,SIDE=12;
+function patch(){
+ const g=new THREE.BufferGeometry(),u=[],ix=[],n=23,m=5;for(let i=0;i<n;i++)for(let j=0;j<m;j++){u.push(i/(n-1),j/(m-1));if(i<n-1&&j<m-1){const a=i*m+j;ix.push(a,a+1,a+m,a+1,a+m+1,a+m)}}
+ g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*m*3),3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setAttribute('road',new THREE.BufferAttribute(new Float32Array(n*m*2),2));g.setIndex(ix);
+ const t=pic(256,256,c=>{const q=c.createImageData(256,256);for(let y=0;y<256;y++)for(let x=0;x<256;x++){const d=REACH(x/255*22),e=(y/255-.5)*2*SIDE;let v=0;for(const s of[-.72,.72]){const w=.5+d*.125,a=(e-s-s*d*.025)/w;v+=Math.exp(-a*a*1.4)}const far=1/(1+(d/62)**2),end=ss(2,10,d)*ss(119,76,d),k=Math.min(1,(v*.5*far+.13*Math.exp(-((e/(3+d*.26))**2))*far*ss(6,36,d))*end),i=(y*256+x)*4;q.data[i]=q.data[i+1]=q.data[i+2]=255*k;q.data[i+3]=255}c.putImageData(q,0,0)});t.colorSpace=THREE.NoColorSpace;
+ const o=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:2,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,uniforms:{t:{value:t},r:{value:World.mats.road.map},k:{value:0}},
+  vertexShader:'attribute vec2 road;varying vec2 a,b;void main(){a=uv;b=road;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 a,b;uniform sampler2D t,r;uniform float k;void main(){float v=texture2D(t,a).r*k;vec3 c=texture2D(r,vec2(b.x/14.+.5,b.y)).rgb*1.5;c=mix(c,vec3(.10,.15,.045)*(.5+c.g*3.),smoothstep(6.93,7.07,abs(b.x)));gl_FragColor=vec4(pow(c*v*vec3(1.,.95,.84)*2.1,vec3(.4545)),1.);}'}));
+ o.userData.own=t;o.frustumCulled=false;o.renderOrder=2;return o}
+const inYard=d=>{const L=World.path(W.ti).L,s=((d%L)+L)%L;return s>L-200||s<166}; // beside the pits there is asphalt instead of grass
+function headlights(d,x,yaw){
+ if(!hour||dark<.01)return;const L=World.path(W.ti).L,rep=L/Math.round(L/16),t=World.dir(d),c=Math.cos(yaw),n=Math.sin(yaw),fx=t.x*c-t.z*n,fz=t.z*c+t.x*n,o=World.at(d,x),p=beam.geometry.attributes.position,l=beam.geometry.attributes.road,a=p.array,b=l.array;let k=0,m=0,far;
+ for(let i=0;i<23;i++){const u=REACH(i),X=o[0]+fx*u,Z=o[2]+fz*u;let e=d+u,q,r;for(let j=0;j<2;j++){q=World.at(e,0);r=World.dir(e);e+=(X-q[0])*r.x+(Z-q[2])*r.z}q=World.at(e,0);r=World.dir(e);const off=(X-q[0])*-r.z+(Z-q[2])*r.x,co=fx*r.x+fz*r.z,si=fz*r.x-fx*r.z; // the point of the road beside this one, and how the strip lies across it there
+  for(let j=0;j<5;j++){const w=(j/4-.5)*2*SIDE,y=off+w*co,z=e-w*si;a[k++]=X-fz*w;a[k++]=World.at(z,clamp(y,-9,9))[1]+.05;a[k++]=Z+fx*w;b[m++]=y<-5.5&&inYard(z)?-5.5:y;b[m++]=(z%(rep*64))/rep}if(i===15)far=q[1]}
+ p.needsUpdate=l.needsUpdate=true;head.position.set(o[0]-fx*1.5,o[1]+2.2,o[2]-fz*1.5);head.target.position.set(o[0]+fx*60,far+.8,o[2]+fz*60)}
 /* the shadow box follows the view; moving it in whole texels keeps the edges still */
 const X=new THREE.Vector3(),Y=new THREE.Vector3(),F=new THREE.Vector3();
 function aimSun(){
@@ -82,7 +111,7 @@ function rushLines(){ // streaks past the camera while the nitro burns
 const pic=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
 function unit(look){ // look = a car with its parts
  const u=Cars.race(look);Object.assign(u,{turned:0,steer:0,lean:0,px:null,side:0,dim:1});
- const night=W.T.night;for(const o of[...u.body.children,...u.wheels.map(w=>w.m)])if(o.material.envMapIntensity!==undefined&&o.material!==u.tail)o.material.envMapIntensity=night?1.55:.4;
+ const night=W.T.night||W.hours;for(const o of[...u.body.children,...u.wheels.map(w=>w.m)])if(o.material.envMapIntensity!==undefined&&o.material!==u.tail){o.material.envMapIntensity=W.T.night?1.55:.4;if(W.hours&&!gloss.includes(o.material))gloss.push(o.material)}
  if(night){ // headlights on the road: two soft cones
   beamM??=new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3,map:pic(256,128,g=>{const m=g.createImageData(256,128);for(let y=0;y<128;y++)for(let x=0;x<256;x++){const a=x/255,wide=5+a*26,v=[46,82].reduce((s,c)=>{const e=(y-64-(c-64)*(1+a*.5))/wide;return s+Math.exp(-e*e*2.2)},0)*ss(0,.1,a)*Math.pow(1-a,1.5)*.62,i=(y*256+x)*4;m.data[i]=255*v;m.data[i+1]=238*v;m.data[i+2]=200*v;m.data[i+3]=255}g.putImageData(m,0,0)})});
   const b=new THREE.Mesh(new THREE.PlaneGeometry(22,9),beamM);b.rotation.x=-Math.PI/2;b.position.set(12.6,.03,0);b.renderOrder=2;u.g.add(b);u.beam=b}
@@ -91,7 +120,7 @@ function leave(){
  for(const u of[...cars,me])if(u){S.remove(u.g);u.tail.dispose();u.glow?.material.dispose();u.beam?.geometry.dispose();u.flame?.geometry.dispose()}
  for(const t of trucks){S.remove(t.g);for(const m of t.mats){m.map.dispose();m.dispose()}t.tail.dispose()}
  if(paint){W.group.remove(paint);paint.geometry.dispose()}crew?.free();crew=null;
- cars=[];me=null;trucks=[];paint=null;smoke&&(smoke.p=[]);glow&&(glow.p=[]);if(marks){marks.pos.fill(0);marks.last={};marks.o.geometry.attributes.position.needsUpdate=true}
+ cars=[];me=null;trucks=[];paint=null;gloss=[];smoke&&(smoke.p=[]);glow&&(glow.p=[]);if(marks){marks.pos.fill(0);marks.last={};marks.o.geometry.attributes.position.needsUpdate=true}
 }
 const HEAT=[[[.75,.9,1],[.06,.3,1]],[[1,.86,.5],[1,.26,.04]],[[.95,.8,1],[.5,.12,1]]]; // from the nozzle to the tip: blue, rocket, ion
 function fire(u){ // nitro: a row of glowing points behind every exhaust
@@ -102,7 +131,7 @@ function fire(u){ // nitro: a row of glowing points behind every exhaust
 const rest=()=>new Promise(r=>setTimeout(r));
 /* builds everything one race needs. s = race state, g = choices of the player */
 async function enter(s,g,step=()=>{}){
- const fresh=!(W&&World.cur===W&&W.ti===g.track);await venue(g.track,g.small,v=>step(v*.5));if(!fresh)leave();step(.5);await rest();
+ const long=s.hour!==undefined,fresh=!same(g.track,long);await venue(g.track,g.small,v=>step(v*.5),long);if(!fresh)leave();step(.5);await rest();
  const ids=[...new Set([...s.cars.map(o=>o.look),g.look])];for(let i=0;i<ids.length;i++){Cars.race(ids[i]);step(.5+.22*(i+1)/ids.length);await rest()}
  cars=s.cars.map(o=>unit(o.look));me=unit(g.look);s.cars.forEach((o,i)=>{if(o.net)fire(cars[i])});fire(me);
  const foes=s.cars,load=[...foes.map(o=>o.look),g.look];
@@ -112,7 +141,7 @@ async function enter(s,g,step=()=>{}){
  camX=s.x*HW;turn=pv=0;W.gate.visible=false;W.lights(0);
  // draw the busiest views once behind the loading screen, so that nothing stutters later
  parkTrucks(1);for(const u of[...cars,me])u.g.visible=true;
- look([-60,4,12],[-120,-18,0],70);me.flame.visible=true;gl.compile(S,cam);draw();me.flame.visible=false;step(1);await rest();
+ look([-60,4,12],[-120,-18,0],70);me.flame.visible=true;if(hour||W.hours){gloss.by=-9;shineAs(23.5);headlights(s.d,s.x*HW,0);floodlight(0);gl.compile(S,cam);draw();await rest();shineAs(s.hour)}gl.compile(S,cam);draw();me.flame.visible=false;step(1);await rest();
 }
 
 /* ---------- placing things ---------- */
@@ -123,7 +152,7 @@ function put(o,d,x,h,yaw,pitch=0,roll=0,road=true){
 function animate(u,dt,a){
  u.turned+=Math.sign(a.v)*Math.min(Math.abs(a.v)*dt/.34,.27);u.steer+=(a.steer-u.steer)*Math.min(1,dt*10);
  for(const w of u.wheels){w.m.rotation.z=-w.q*u.turned;if(w.front)w.st.rotation.y=-u.steer}
- {const on=!!a.brake;if(on!==u.lit){u.lit=on;u.tail.emissive.set(on?'#ff4a34':'#ff120a');u.tail.emissiveIntensity=on?2.4:W.T.night?1:.85;if(u.glow)u.glow.material.uniforms.k.value=on?.72:W.T.night?.5:.26}}u.body.rotation.set(a.roll||0,0,a.dive||0);u.body.position.y=a.bump||0}
+ {const on=!!a.brake;if(on!==u.lit){u.lit=on;u.tail.emissive.set(on?'#ff4a34':'#ff120a')}if(on!==u.was||u.dusk!==dark){u.was=on;u.dusk=dark;u.tail.emissiveIntensity=on?2.4:lerp(.85,1,dark);if(u.glow)u.glow.material.uniforms.k.value=on?.72:lerp(.26,.5,dark)}}u.body.rotation.set(a.roll||0,0,a.dive||0);u.body.position.y=a.bump||0}
 function look(a,b,fovH,up=0,least=30){
  cam.position.set(...World.at(...a));cam.up.set(0,1,0);cam.lookAt(...World.at(...b));if(up)cam.rotateZ(up);lens(fovH,least)}
 /* horizontal angle of view; the vertical one follows from the shape of the screen */
@@ -212,17 +241,17 @@ const dustC={cat:[.74,.64,.47],rbr:[.55,.5,.36],nr:[.55,.5,.38],bay:[.42,.46,.54
 /* mode of the game, race state, keys held down */
 function frame(dt,raw,mode,s,keys){
  clock+=dt;pace(raw*1000);const list=s.cars,n=list.length,shown=mode==='race'||mode==='count'||mode==='done';
- W.tick(clock);if(W.gate.visible!==shown&&shown)parkTrucks(0);W.gate.visible=shown;
+ if(W.hours){shineAs(s.hour);floodlight(s.d)}W.tick(clock);if(W.gate.visible!==shown&&shown)parkTrucks(0);W.gate.visible=shown;
  const near=(d)=>{const L=World.path(W.ti).L;let z=(d-s.d)%L;if(z>L/2)z-=L;if(z<-L/2)z+=L;return z};
  if(mode==='film'||mode==='form'){ // everybody follows the line out of the container
   list.forEach((o,i)=>{const u=cars[i];
    const w=ways[i],a=w.at(o.s);u.g.visible=mode!=='film'||s.ft>FILM.doors-.2;put(u.g,a.d,a.x,a.h,a.yaw,a.pitch,0);if(u.beam)u.beam.visible=a.h<.02;const b=w.at(Math.min(w.len,o.s+3));animate(u,dt,{v:o.v,steer:clamp((b.yaw-a.yaw)*.9,-.5,.5),brake:o.v<.3||w.len-o.s<14})});
   const w=ways.at(-1),a=w.at(s.s),b=w.at(Math.min(w.len,s.s+3)),k=mode==='form'?s.off:0;
-  me.g.visible=mode!=='film'||s.ft>FILM.doors-.2;put(me.g,a.d,a.x+k,a.h,a.yaw+(mode==='form'?s.st*.06*Math.min(1,s.v/6):0),a.pitch);if(me.beam)me.beam.visible=a.h<.02;animate(me,dt,{v:s.v,steer:clamp((b.yaw-a.yaw)*.9+(s.st||0)*.22,-.5,.5),brake:mode==='film'||keys.d||s.v<.2});
+  if(beam)beam.visible=false;me.g.visible=mode!=='film'||s.ft>FILM.doors-.2;put(me.g,a.d,a.x+k,a.h,a.yaw+(mode==='form'?s.st*.06*Math.min(1,s.v/6):0),a.pitch);if(me.beam)me.beam.visible=a.h<.02;animate(me,dt,{v:s.v,steer:clamp((b.yaw-a.yaw)*.9+(s.st||0)*.22,-.5,.5),brake:mode==='film'||keys.d||s.v<.2});
   me.flame.visible=false;if(mode==='film')film(s.ft,s);else{parkTrucks(1);inside(s.s,s.off);camX=(a.x+k)*.9;turn=0}
  }else{
   for(let i=0;i<n;i++){const o=list[i],u=cars[i],z=near(o.d);u.g.visible=z>-60&&z<420;if(!u.g.visible){u.px=null;continue}
-   const close=z<130;u.shadow.visible=z<170;for(const w of u.wheels)w.st.visible=close;if(u.beam)u.beam.visible=z<200;
+   const close=z<130;u.shadow.visible=z<170;for(const w of u.wheels)w.st.visible=close;if(u.beam)u.beam.visible=z<200&&dark>.01;
    const x=o.x*HW,vx=u.px===null||dt<=0?0:(x-u.px)/dt;u.px=x;u.side+=(clamp(vx,-9,9)-u.side)*Math.min(1,dt*6);
    const k=World.dir(o.d+6),t=World.dir(o.d),bend=Math.asin(clamp(t.x*k.z-t.z*k.x,-1,1));
    if(u.flame){u.flame.visible=!!o.on&&close;u.flame.scale.x=.75+Math.random()*.6}
@@ -231,7 +260,7 @@ function frame(dt,raw,mode,s,keys){
   me.g.visible=true;
   const x=s.x*HW,p=s.v/TOP,off=Math.abs(s.x)>1.04,vx=me.px===null||dt<=0?0:(x-me.px)/dt,brake=mode==='count'||(mode==='race'&&keys.d),k=World.dir(s.d+6),t=World.dir(s.d),bend=Math.asin(clamp(t.x*k.z-t.z*k.x,-1,1));
   me.px=x;me.side+=(clamp(vx,-12,12)-me.side)*Math.min(1,dt*7);const yaw=s.pit?s.py:Math.atan2(me.side,Math.max(12,s.v))*.7+s.dr*.42+s.st*.03;
-  put(me.g,s.d,x,s.pit?crew.jack(s):0,yaw);animate(me,dt,{v:s.v,steer:clamp(s.pit?s.py*1.4:s.st*.3+bend*.5-s.dr*.5,-.5,.5),brake:brake||s.pit&&s.braking,roll:-(s.st*.022+s.dr*.03+bend*.1)*Math.min(1,p*1.5),dive:brake&&s.v>3?-.012:0,bump:calm?0:(off?Math.sin(clock*61)*.022+Math.sin(clock*37)*.018:Math.sin(clock*53)*.003)*Math.min(1,p*2)});
+  if(me.beam&&hour)me.beam.visible=false;headlights(s.d,x,yaw);put(me.g,s.d,x,s.pit?crew.jack(s):0,yaw);animate(me,dt,{v:s.v,steer:clamp(s.pit?s.py*1.4:s.st*.3+bend*.5-s.dr*.5,-.5,.5),brake:brake||s.pit&&s.braking,roll:-(s.st*.022+s.dr*.03+bend*.1)*Math.min(1,p*1.5),dive:brake&&s.v>3?-.012:0,bump:calm?0:(off?Math.sin(clock*61)*.022+Math.sin(clock*37)*.018:Math.sin(clock*53)*.003)*Math.min(1,p*2)});
   effects(dt,s,mode,x,yaw,off&&!s.pit,p);crew?.run(dt,s,list,near(0));
   if(mode==='done'&&s.fin)orbit(s);else chase(dt,s);
   for(let i=0;i<n;i++){const u=cars[i];if(!u.g.visible)continue;F.copy(cam.position);u.g.updateMatrixWorld();u.g.worldToLocal(F);if(Math.abs(F.x)<list[i].len/2+.35&&Math.abs(F.z)<1.35&&F.y<1.75)u.g.visible=false} // never look out of another car
@@ -243,8 +272,8 @@ function effects(dt,s,mode,x,yaw,off,p){
  const T=W.T,dr=Math.abs(s.dr),slide=dr>.35&&s.v>12,c=Math.cos(yaw),n=Math.sin(yaw),side=me.wheels[0].st.position.z,rear=-1.32,burn=s.launch>0;
  for(const k of[-1,1]){const w=Math.abs(side)*k,d=s.d+rear*c-w*n,wx=x+rear*n+w*c;marks.lay(k,d,wx,(slide||burn)&&!off&&dt>0);
   if(dt>0&&!calm||dt>0&&slide){const t=World.dir(s.d),v=[t.x*s.v*.45,0,t.z*s.v*.45];
-   if((slide||burn)&&!off&&Math.random()<dt*52){const q=T.night?[.5,.54,.62]:[.9,.91,.93];smoke.put(World.at(d,wx,.18),[v[0]+(Math.random()-.5)*2,.5+Math.random()*.8,v[2]+(Math.random()-.5)*2],.75+Math.random()*.5,.5,2.6+Math.random(),q,.34)}
-   if(off&&p>.12&&Math.random()<dt*46)smoke.put(World.at(d,wx,.15),[v[0]+(Math.random()-.5)*3,1+Math.random()*1.4,v[2]+(Math.random()-.5)*3],.6+Math.random()*.5,.4,2.4,dustC[T.id],.5)}}
+   if((slide||burn)&&!off&&Math.random()<dt*52){const q=[lerp(.9,.5,dark),lerp(.91,.54,dark),lerp(.93,.62,dark)];smoke.put(World.at(d,wx,.18),[v[0]+(Math.random()-.5)*2,.5+Math.random()*.8,v[2]+(Math.random()-.5)*2],.75+Math.random()*.5,.5,2.6+Math.random(),q,.34)}
+   if(off&&p>.12&&Math.random()<dt*46)smoke.put(World.at(d,wx,.15),[v[0]+(Math.random()-.5)*3,1+Math.random()*1.4,v[2]+(Math.random()-.5)*3],.6+Math.random()*.5,.4,2.4,hour?dustC[T.id].map(c=>c*lerp(1,.4,dark)):dustC[T.id],.5)}}
  // flames
  me.flame.visible=!!s.on;if(s.on)me.flame.scale.x=.75+Math.random()*.6;
  if(s.on&&dt>0){const e=me.ex[0],l=Cars.LIST[me.id].spec.ends[1]-.5,a=World.at(s.d+l,x,e[1]);glow.put(a,[0,0,0],.05,2.1,1.6,HEAT[e[3]||0][1].map(v=>.15+v*.7),.2)}
@@ -256,6 +285,7 @@ function draw(){
  const r=base*q.ratio;gl.setPixelRatio(r);if(gl.domElement.width!==Math.floor(width*r)||gl.domElement.height!==Math.floor(height*r))gl.setSize(width,height,false);
  const k=height*r/(2*Math.tan(cam.fov*Math.PI/360));for(const c of[smoke,glow]){c.m.uniforms.k.value=k;c.m.uniforms.most.value=height*r*.42}
  cam.updateMatrixWorld();W.sky.dome.position.copy(cam.position);W.cull(cam.position);
+ if(hour){cam.getWorldDirection(F);const s=hour.sun,g=(F.x*s.x+F.z*s.z)/(Math.hypot(F.x,F.z)*Math.hypot(s.x,s.z)||1);S.fog.color.copy(hour.far).lerp(hour.haze,ss(-.4,.95,g))} // the haze takes the colour of the sky behind it
  aimSun();gl.render(S,cam)}
 
 return{init(){gl=Cars.gl;if(!gl)return false;gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFSoftShadowMap;return true},
