@@ -281,11 +281,13 @@ ol.list{list-style:none;margin:0;padding:0}
  #panel{width:60vw}#panel header{padding:4px 12px 0}#panel .back{min-height:40px}#pT{font-size:23px;padding:5px 20px 8px}.tabs button{min-height:40px;font-size:14px}#body h3.ink{font-size:21px;margin:2px 0 -5px}.roadbig{min-height:86px}
  .tiles:not(.three):not(.two):not(.four){grid-template-columns:repeat(3,minmax(0,1fr))}.nm{padding-top:4px;font-size:14px}#foot{padding-block:5px max(6px,env(safe-area-inset-bottom) - 8px)}#foot .go,#foot .alt{min-height:44px}
  #left{bottom:max(10px,env(safe-area-inset-bottom) - 6px)}#bStart{bottom:max(2px,env(safe-area-inset-bottom) - 12px)}
+ #done{column-gap:18px}.card .acts{flex-wrap:nowrap;gap:8px}.card .acts .go,.card .acts .alt{flex:1 1 auto;min-height:48px;padding:0 12px;font-size:17px}
 }
 @media(max-height:305px) and (min-width:500px){
- #pos{top:6px;padding-block:3px}#pos b{font-size:36px}#lap{top:63px}#clk{top:95px}.touch #dash{top:74px}.touch #toast{top:108px}
- #pads{padding-bottom:max(10px,env(safe-area-inset-bottom))}#pads button{width:62px;height:62px}#pads #kB{width:58px;height:58px}.touch #pit{bottom:calc(72px + max(10px,env(safe-area-inset-bottom)));min-width:134px;min-height:42px}
+ #pos{top:6px;padding-block:3px}#pos b{font-size:36px}#lap{top:63px}#clk{top:95px}.touch #dash{top:74px}.touch #toast{top:108px;left:178px;right:158px;font-size:17px}
+ #pads{padding-bottom:max(10px,env(safe-area-inset-bottom))}#pads button{width:62px;height:62px}#pads #kB{width:58px;height:58px}.touch #pit{bottom:calc(72px + max(10px,env(safe-area-inset-bottom)));min-width:134px;min-height:42px}body:has(#done:not([hidden])) #tools{display:none}
 }
+@media(max-height:265px) and (min-width:500px){.room #tools,.room.guest #tools{top:auto;bottom:10px;left:calc(264px + var(--l))}#done{padding-inline:14px;font-size:14px}#done h2{font-size:25px}#done>p{margin-bottom:2px;line-height:1.35}}
 @media(prefers-reduced-motion:reduce){#two button,.sw input::after{transition:none}}
 </style>
 </head>
