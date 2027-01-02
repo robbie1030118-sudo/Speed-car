@@ -287,7 +287,7 @@ function hum(){
 let touch=matchMedia('(pointer: coarse)').matches,W=0,H=0,dpr=1;
 let asked=false,ready=false; // the question "leave the race?" is open while a duel goes on; the result card is filled
 const mark=()=>document.body.classList.toggle('touch',touch);mark();
-function size(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2,Math.sqrt((touch?2.2e6:3.4e6)/Math.max(1,W*H)));View.size(W,H,dpr);if(R)plan()}
+function size(){W=innerWidth;H=innerHeight;if(scrollX||scrollY)scrollTo(0,0);dpr=Math.min(devicePixelRatio||1,2,Math.sqrt((touch?2.2e6:3.4e6)/Math.max(1,W*H)));View.size(W,H,dpr);if(R)plan()}
 let toastT=0;const toast=s=>{if(G.mode!=='race')return;$('toast').textContent=s;$('toast').style.opacity=1;toastT=1.5};
 function show(){
  const m=G.mode,drive=m==='race'||m==='count'||m==='form',play=drive||m==='pause',home=m==='menu';
@@ -479,7 +479,8 @@ function boot(saved){
  const picture=(dt,raw=dt)=>{const held=G.mode==='pause';if(race.type==='long'){R.hour=(DAY.from+passed())%24;if(G.mode==='race'){if((long.due-=raw)<0)long.put();R.flash=Math.max(0,(R.flash||0)-raw*2.4);if(R.rain>.7&&(storm-=raw)<0){storm=9+Math.random()*13;R.flash=1;thunder(.5+Math.random()*1.5,.5)}}}View.frame(held?0:dt,raw,held?G.was:G.mode,R,keys);if(G.mode==='film')put('fT',PHASE[View.phase(R.ft)]);hud(dt);if(!held)board(dt)};
  window.game={G,step,picture,get R(){return R},get S(){return S},get race(){return race},set race(v){race=v},start,skip,menu,keys,book,long,resume,LEN:()=>LEN,rank,keep,Duel,prep(o){race={...plain(),...o};build(race.road,race.laps);grid();G.mode='film'}}; // prep: a race without pictures, for tests
  let t0=performance.now();
- const tick=t=>{requestAnimationFrame(tick);const raw=Math.max(0,(t-t0)/1000),dt=Math.min(race.type==='duel'?.5:.05,raw);t0=t;if(window.game.hold)return; // against a friend lost time has to be caught up
+ const tick=t=>{requestAnimationFrame(tick);if(innerWidth!==W||innerHeight!==H)size(); // some phones tell of a turn before they know their new size
+  const raw=Math.max(0,(t-t0)/1000),dt=Math.min(race.type==='duel'?.5:.05,raw);t0=t;if(window.game.hold)return; // against a friend lost time has to be caught up
   if(G.mode!=='pause'&&G.mode!=='load'){if(race.type==='duel')Duel.frame(dt);const n=Math.ceil(dt/.0167);for(let i=0;i<n;i++)step(dt/n)}
   if(G.mode==='menu')showroom(Math.min(.05,dt));else if(G.mode!=='load')picture(dt,raw);
   hum()};
