@@ -99,7 +99,7 @@ function grid(wx=[]){ // wx = the showers of this race
  const foe=(name,look,box,q,i,more)=>({name,id:Cars.read(look).id,look:String(look),box,col:Cars.hue(look),foe:1,len:LONG,d:q.d,x:q.x,tx:q.x,lv:0,slot:q.d,sx:q.x,s:0,v:0,top:MAX*(lvl||1)*(1-i*.016),fin:0,pd:0,row:7-i,ty:1,rt:0,bold:i%4===2?1:0,far:70+i*5%7*30,beat:.72+i*3%7*.07,pit:0,go:0,wait:0,py:0,stop:pits*when[i],turn:long?DAY.turn:0,halt:3+(i*5%7)*.2,...more});
  if(duel)o.push(foe(race.foe.n,race.foe.look,race.host?1:0,{d:-6,x:race.host?-.45:.45},0,{net:1,rig:race.foe.rig,board:race.foe.n,stop:0,halt:View.HALT,dr:0,on:0}));
  else FOES.forEach((name,i)=>o.push(foe(name,field[i],box(field[i]),place(i),i)));
- const q=duel?{d:-6,x:race.host?.45:-.45}:place(7),p=duel&&race.even?Store.EVEN:Store.perf(car,kit);
+ const q=duel?{d:-6,x:race.host?.45:-.45}:place(7),p=duel&&race.even?Store.even(car):Store.perf(car,kit);
  R={d:q.d,x:q.x,slot:q.d,sx:q.x,s:0,off:0,ft:0,v:0,st:0,dr:0,look,box:duel?(race.host?0:1):box(car),p,nos:race.nitro?1:0,nb:race.nitro?2:0,lock:0,used:0,on:0,slide:0,slid:0,t:0,lapT:0,lap:1,laps:[],fin:0,cnt:3.6,launch:0,bump:0,pits,life:(long?DAY.set:.62*LAPS)*LEN,...(long?{hour:DAY.from,told:0}:{}),wx,sky:0,rain:0,wet:0,dim:0,rt:0,ty:1,warn:0,want:0,pit:0,go:0,wait:0,py:0,braking:0,halt:View.HALT,board:duel?S.name:'',cars:o};
  if(wx.length){R.rain=rainAt(0);R.dim=cloudAt(0);R.wet=waterAt(0);if(R.wet>.3){R.sky=-1;for(const q of[R,...o])q.rt=1}}
  plot();
@@ -389,7 +389,7 @@ function beat(){
 /* the friend's car: shown where it must be by now, going by its last report */
 function move(o,dt){
  sim+=dt*1000;if(!far||far.d===undefined||!line){o.v=Math.max(0,o.v-18*dt);o.d+=o.v*dt;return}
- const age=clamp((sim-(num(far.s,0,1e12)-off))/1000,0,1.2),v0=num(far.v,0,WILD),on=acc<0?Math.min(age,v0/-acc):age,v=v0+acc*on,d=num(far.d,-60,(LAPS+3)*LEN)+(v0+v)/2*on,k=Math.min(1,dt*9);
+ const age=clamp((sim-(num(far.s,0,1e12)-off))/1000,0,1.2),v0=num(far.v,0,WILD),on=acc<0?Math.min(age,v0/-acc):age,v=Math.min(WILD,v0+acc*on),d=num(far.d,-60,(LAPS+3)*LEN)+(v0+v)/2*on,k=Math.min(1,dt*9);
  o.v=v;o.d+=v*dt;const e=d-o.d;o.d+=Math.abs(e)>15?e:e*Math.min(1,dt*6);o.x+=(num(far.x,-4,4)-o.x)*k;o.tx=o.x;o.dr+=(num(far.dr,-1,1)-o.dr)*k;o.on=far.on?1:0;o.braking=far.b?1:0;
  o.pit=[0,1,2,3].includes(far.pit)?far.pit:0;o.py+=(num(far.py,-2,2)-o.py)*k;o.wait=Math.max(0,num(far.wa,0,9)-age);o.go=num(far.go,-500,500);if(far.f>0&&!o.fin)o.fin=num(far.f,1,9e4)}
 /* money and books. win = true or false */

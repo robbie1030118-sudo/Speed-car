@@ -221,7 +221,7 @@ function panel(b,f,u){
  if(arg.duel&&pal(arg.duel)){const c=arg.duel,q=arg.q??={road:api.road(),laps:1,even:true},r=api.roads[q.road],there=Net.who(c);
   b.append(h('p',{},'和 ',h('b',{},name(c)),' 1 對 1。兩台貨櫃車，兩台車，先到終點的贏。'),h('h3',{},'賽道'),h('div',{cls:'tiles three'},api.roads.map((t,i)=>tile({k:'t-'+i,now:q.road===i,on:()=>{q.road=i;draw()}},h('i',{cls:'pic road',css:`background-image:url(img/${t.id}.jpg)`}),t.name,(t.len/1000).toFixed(1)+' 公里'))),
    h('h3',{},'長度'),tabs([[1,'1 圈'],[0,'全程 '+r.laps+' 圈']].slice(0,r.laps>1?2:1),r.laps>1?q.laps:1,v=>{q.laps=v;draw()}),h('h3',{},'比法'),tabs([[1,'公平賽'],[0,'改裝賽']],q.even?1:0,v=>{q.even=!!v;draw()}),
-   h('p',{cls:'hint'},q.even?'兩台車性能一樣，外觀照自己的，比技術。':'用自己的車和零件比，車庫裝了什麼都算。'),api.bottle(q.even),Lobby.sky(r.laps>1&&q.laps!==1?r.laps:1,true));
+   h('p',{cls:'hint'},q.even?'兩台車性能一樣，外觀照自己的，比技術。雪鯊 Z 例外，一樣 650。':'用自己的車和零件比，車庫裝了什麼都算。'),api.bottle(q.even),Lobby.sky(r.laps>1&&q.laps!==1?r.laps:1,true));
   f.append(h('button',{type:'button',cls:'go',k:'send',disabled:!there||!!there.b,on:()=>invite(c,{road:q.road,laps:r.laps>1?q.laps:0,even:q.even})},!there?'對方不在線上':there.b?'對方比賽中':'送出邀請'));return}
  if(Account.st!=='in'&&Account.st!=='sync'){ // nobody is signed in: that is the first step, or the page on the web is
   b.append(h('div',{cls:'move'},h('b',{},WEB&&Account.able?'登入就能加好友':'和朋友比賽，要開網頁版'),h('p',{},WEB&&Account.able?'用 Google 登入後，搜尋朋友的名字就能加好友，一起 1 對 1。朋友也要登入。':'在網頁版用 Google 登入，搜尋朋友的名字就能加好友。按下面的按鈕過去，車和金幣會一起搬過去。'),Lobby.google('gp'),

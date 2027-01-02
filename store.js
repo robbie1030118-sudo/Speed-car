@@ -94,7 +94,8 @@ function wage({place=1,km,k=1,drift=0,rec=false,whole=false,base=PAY[clamp(place
 /* ---------- what a car does on the road with its parts ---------- */
 function perf(id,kit={}){const c=CARS[id]||CARS[0],{w=0,r=0,e=0,a=0,j=0}=kit,pc=v=>1+v/100;
  return{v:pc(c.v+e),a:pc(c.a+[0,2,3,4,6][r]+[0,2,4,6,9][e]),g:pc(c.g+w*2),hit:(1-c.h/100)*(1-a*.15),wear:1-r*.12,boost:.25+j*.02,burn:3.4*(1+j*.05),cap:(c.max||3000)/300}}
-const EVEN=perf(0);
+/* in a fair race every car is as good as the first one, and parts do not count. Only a car with a top speed of its own keeps what it can do */
+const EVEN=perf(0),even=id=>CARS[id]?.max?perf(id):EVEN;
 /* bars of the car card, 0 to 1 */
 const bars=(id,kit)=>{const p=perf(id,kit);return[['極速',(p.v-.94)/.15],['加速',(p.a-.8)/.48],['過彎',(p.g-.9)/.25],['耐撞',1-p.hit*.86],['氮氣',(p.boost*p.burn-.5)/.9]].map(([n,v])=>[n,clamp(v,.05,1)])};
 
@@ -168,6 +169,6 @@ function book(s,r){const t=s.stat;t.race++;t.km+=Math.round(r.km*1000);t.drift+=
  if(r.mode==='duel'){t.duel++;if(r.win)t.dwin++}else{if(r.place===1)t.win++;if(r.place<=3)t.pod++;if(r.mode==='long')t.day++;if(r.mode==='rank'){t.rrace++;if(r.place===1)t.rwin++}}
  s.log.unshift({m:r.mode,r:r.road,p:r.place,t:Math.round(r.t*100)/100,d:today(),c:r.coins||0,...(r.who?{w:nick(r.who)}:{})});s.log.length=Math.min(12,s.log.length)}
 
-return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,full,lacks,trick,buyNitro,buyFace,owns,buyPart,fit,book};
+return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,even,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,full,lacks,trick,buyNitro,buyFace,owns,buyPart,fit,book};
 })();
 if(typeof module!=='undefined')module.exports=Store;
