@@ -11,7 +11,7 @@
 :root{--ink:#14171a;--coal:#1d2125;--tile:#2c3137;--line:#454c54;--paper:#f4ecdc;--red:#c9211b;--gold:#ffd21f;--soft:#b9c0c6;--sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;--num:"Barlow Condensed","Noto Sans TC",sans-serif;--brush:"Speed Ink","Kaiti TC","BiauKai","DFKai-SB",serif;--l:max(0px,env(safe-area-inset-left,0px) - 10px);--r:max(0px,env(safe-area-inset-right,0px) - 10px)} /* l, r: room for the notch of a phone held sideways */
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;overflow:hidden;color-scheme:dark;background:#101214;color:#fff;font:500 16px/1.5 var(--sans);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;color-scheme:dark;background:#101214;color:#fff;font:500 16px/1.5 var(--sans);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 [hidden]{display:none!important}
 b,.n{font-family:var(--num);font-style:italic;font-weight:800;font-variant-numeric:tabular-nums}
 .ink{font-family:var(--brush);font-weight:400;font-style:normal}
@@ -41,7 +41,7 @@ body:not(.room) #back0{display:none}
 #meN{display:block;font-size:18px;line-height:1.3;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #meT{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--soft)}
 .gem{width:12px;height:12px;transform:rotate(45deg) scale(.85);flex:none}
-#purse{position:fixed;left:calc(16px + var(--l));top:98px;min-height:44px;padding:4px 18px 4px 10px;gap:7px;font:italic 800 21px/1 var(--num);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+#purse{touch-action:none;position:fixed;left:calc(16px + var(--l));top:98px;min-height:44px;padding:4px 18px 4px 10px;gap:7px;font:italic 800 21px/1 var(--num);clip-path:polygon(0 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 #purse .ico{width:24px;height:24px}#purse .ico+span+.ico{margin-left:10px}#purse:focus-visible{outline-offset:-4px}
 #meT .ico{width:17px;height:17px;color:#8ee0a4}#meT .bad,.bad{color:#ffb35c}
 /* signing in with Google: white, as Google asks for */
@@ -264,13 +264,14 @@ ol.list{list-style:none;margin:0;padding:0}
  .card{padding:16px 16px 18px}.card h2{font-size:38px}
  .pals li{grid-template-columns:46px minmax(0,1fr) auto auto;gap:8px}.pals .face{width:46px}.pals .go,.pals .alt{padding:0 11px;font-size:15px}
 }
-@media(max-width:380px){.days .ink{font-size:20px;padding:8px 6px 9px}.days .big .ink{font-size:25px}.facts div{padding:8px}.facts dd{font-size:19px}#bStart{width:172px;font-size:43px}.who .tier{display:none}.who{grid-template-columns:92px minmax(0,1fr)}.corner button{font-size:20px}#left button{width:72px}}
+@media(max-width:380px){.days .ink{font-size:20px;padding:8px 6px 9px}.days .big .ink{font-size:25px}.facts div{padding:8px}.facts dd{font-size:19px}#bStart{width:172px;font-size:43px}.who .tier{display:none}.who{grid-template-columns:92px minmax(0,1fr)}.corner button{font-size:20px}#left button{width:72px}#purse{font-size:17px;gap:5px;padding-right:14px}#purse .ico{width:21px;height:21px}#purse .ico+span+.ico{margin-left:6px}}
 @media(max-height:400px) and (min-width:500px) and (max-width:620px){#tag{display:none}}
 @media(max-height:520px) and (min-width:621px),(max-height:400px) and (min-width:500px){
  #enso{width:88vh}#me{top:8px}#meF{width:44px;height:44px}#purse{top:72px}#gin{top:122px}.room #tools{top:122px}.room.guest #tools{top:172px}#right{top:8px;gap:7px}.corner button{min-height:50px;font-size:23px;padding-block:4px}.corner .ico{width:30px;height:30px}
  #left{bottom:10px}#bStart{width:220px;height:80px;font-size:45px;bottom:2px}#tag{bottom:8px}#tag b{font-size:25px}#tag span{display:none}
  #mode{padding-top:6px;gap:4px}#mT{width:min(56vw,440px)}#two .w{top:5%;max-height:40%}#two .c{width:104%;bottom:17%}#mFree .c{left:auto;right:-6%}#two #mLong{background-size:auto 128%;background-position:70% 100%}#two #mLong .w{width:58%}#two span{font-size:14px;line-height:1.25;bottom:3%}
  #panel{width:54vw}#panel header{padding:6px 12px 2px}#pT{font-size:27px;padding:7px 24px 10px}#body{padding:4px 12px 10px;gap:8px}#foot{padding:7px 12px;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px}#foot .about{display:none}#foot .go,#foot .alt{min-height:46px;font-size:17px;grid-column:2}#foot .bars{grid-column:1}#foot .go:only-child{grid-column:1/-1}.roadbig{min-height:110px}
+ .tierbig{grid-template-columns:66px minmax(0,1fr);gap:12px}.tierbig b.ink{font-size:34px}.ladder button{padding:4px 2px 3px;font-size:13px;gap:0}.ladder .badge{width:30px}
  #toast{top:31%;font-size:20px}.card{padding:10px 20px 14px}.card h2{font-size:31px}.list li{padding:0 10px}.list b{font-size:17px}.card>p{margin-bottom:6px}.card .acts{margin-top:8px}#gP{width:120px}#gP.wide{width:250px;max-width:100%}
  #done{width:min(780px,calc(100vw - 32px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-auto-rows:min-content;column-gap:24px}#done>*{grid-column:1}#done .list{grid-column:2;grid-row:1/span 6;margin:4px 0 0}#done .acts{margin-top:4px}
  #pos{top:8px}#pos b{font-size:40px}#lap{top:75px;padding-block:4px}#clk{top:110px;padding-block:1px}#clk b{font-size:24px}#time{top:8px}body:not(.room) #tools{top:8px}.touch #dash{top:76px}.touch #toast{top:112px}
