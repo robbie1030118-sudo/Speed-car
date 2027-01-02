@@ -119,10 +119,10 @@ const nextIn=()=>R.d<0?1:Math.floor(R.d/LEN)+1+(since(R.d)<0&&since(R.d)>LATE?1:
 const free=()=>!!R.pits&&!R.pit&&!R.fin,can=()=>free()&&nextIn()<LAPS;
 function stop(o,id,dt,all){
  if(o.pit===2){o.v=0;o.braking=1;o.wait-=dt;if(o.wait<=0&&!all.some(q=>q!==o&&(q.pit&1)&&gap(q,o)>-17&&gap(q,o)<6&&Math.abs(q.x)<2.3)){o.pit=3;o.ty=1}return} // leave when the lane is clear
- const s=since(o.d),go=o.go=World.boxAt(id)-s;let lim=o.pit===3&&s>PIT.out0?MAX:PIT.limit;
- if(o.pit===1){if(s<PIT.in1)lim=Math.sqrt(lim*lim+44*(PIT.in1-s));lim=Math.min(lim,Math.sqrt(16*Math.max(0,go))+.2)}
+ const s=since(o.d),go=o.go=World.boxAt(id)-s;let lim=o.pit===3&&s>PIT.out0?MAX:PIT.limit,hard=MAX*.55;
+ if(o.pit===1){if(s<PIT.in1){hard=Math.max(hard,(o.v*o.v-lim*lim)/2/(PIT.in1-s));lim=Math.sqrt(lim*lim+44*(PIT.in1-s))}lim=Math.min(lim,Math.sqrt(16*Math.max(0,go))+.2)}
  for(const q of all)if(q!==o&&q.pit&1){const z=gap(q,o);if(z>0&&z<26&&Math.abs(q.x-o.x)*HW<2.4)lim=Math.min(lim,Math.max(0,q.v+(z-8)*.9))} // keep behind whoever is in the lane
- o.braking=lim<o.v-.5?1:0;o.v+=clamp(lim-o.v,-MAX*.55*dt,MAX*.2*dt);o.d+=o.v*dt;
+ o.braking=lim<o.v-.5?1:0;o.v+=clamp(lim-o.v,-hard*dt,MAX*.2*dt);o.d+=o.v*dt;
  const x=o.x+clamp(through(id,since(o.d))-o.x,-1.2*dt,1.2*dt);if(o.v>.4)o.py+=(Math.atan2((x-o.x)*HW,o.v*dt)-o.py)*Math.min(1,dt*12);o.x=x;
  if(o.pit===1&&go<.2){o.pit=2;o.wait=o.halt;o.v=0;o.py=0}else if(o.pit===3&&since(o.d)>PIT.out1)o.pit=0}
 function book(){ // ask for a stop, or take it back
@@ -169,7 +169,7 @@ function step(dt){
  if(G.auto&&G.mode==='race'){let c=0;for(let z=0;z<190;z+=10)c=Math.max(c,Math.abs(bend(R.d+z)));I.n=R.nb&&R.t>3&&c<1.6?1:0}
  const all=[...R.cars,R],home=since(R.d);
  if(G.auto&&!R.want&&nextIn()===LAPS-1&&can())R.want=1;
- if(G.mode==='race'&&free()&&(R.want&&can()&&home>IN&&home<LATE||home>-172&&home<-130&&R.x<-1.13&&nextIn()<=LAPS)){R.pit=1;R.want=0;R.on=0;say('進站，限速 100')}
+ if(G.mode==='race'&&free()&&(R.want&&can()&&home>IN&&home<LATE||home>-172&&home<-130&&R.x<-1.13&&R.v<90&&nextIn()<=LAPS)){R.pit=1;R.want=0;R.on=0;say('進站，限速 100')}
  if(R.pit)drive();else{
  const pct=R.v/MAX,c=bend(R.d),off=Math.abs(R.x)>1.04,fresh=grip(R);R.launch=Math.max(0,R.launch-dt);R.bump=Math.max(0,R.bump-dt);
  R.st+=(I.s-R.st)*Math.min(1,dt*9);
@@ -180,7 +180,7 @@ function step(dt){
  R.on=I.n&&I.u&&R.nb&&!R.lock?1:0;
  if(R.on){if(!R.used){R.used=1;if(!race.gift){S.nitro=Math.max(0,S.nitro-1);keep()}}R.nos-=dt/p.burn;if(R.nos<=0){R.nb--;R.on=0;R.lock=1;R.nos=R.nb?1:0;toast(R.nb?'第一條用完，第二條滿了':'氮氣用完了');if(R.nb)beep(990,.2)}}
  if(Math.abs(R.dr)>.5&&G.mode==='race')R.slide+=R.v*dt;else if(R.slide){if(R.slide>=25){R.slid+=R.slide;toast('甩尾 '+Math.round(R.slide)+' 公尺')}R.slide=0}
- let top=MAX*p.v*(R.on?1+p.boost:1)*fresh;if(off)top=MAX*.42;if(drift)top=Math.min(top,MAX*.95*p.v);wear(R,dt,(1+Math.abs(R.dr)*.9+(off?1:0))*p.wear);
+ let top=MAX*Math.min(p.cap||9,p.v*(R.on?1+p.boost:1)*fresh);if(off)top=MAX*.42;if(drift)top=Math.min(top,MAX*.95*p.v);wear(R,dt,(1+Math.abs(R.dr)*.9+(off?1:0))*p.wear);
  if(R.v>top)R.v=Math.max(top,R.v-MAX*(off?.75:.28)*dt);
  else if(I.d&&!drift)R.v-=MAX*.5*dt;
  else if(I.u)R.v=Math.min(top,R.v+MAX*(R.on?.5:.36)*p.a*(1-.72*Math.min(1,pct))*dt);
@@ -241,7 +241,7 @@ const gun=()=>{if(ac&&G.sound)for(let i=0;i<9;i++){const t=ac.currentTime+i*.035
 const thud=(v=1)=>{if(ac&&G.sound&&G.mode==='race'){hiss(ac.currentTime,.25,.35*v,300);note(80,ac.currentTime,.25,'triangle',.5*v,ac.out)}};
 const clank=()=>{if(ac&&G.sound){hiss(ac.currentTime,.3,.16,900);note(62,ac.currentTime,.3,'triangle',.34,ac.out)}}; // a tail door lands
 function hum(){
- if(!ac||!G.sound)return;const t=ac.currentTime,live=['race','count','done','form','film'].includes(G.mode),p=R.v/MAX,gear=Math.min(4,Math.floor(p*5)),rpm=(p*5-gear);
+ if(!ac||!G.sound)return;const t=ac.currentTime,live=['race','count','done','form','film'].includes(G.mode),p=R.v/MAX/Math.max(1,Math.min(R.p?.cap||1,R.p?.v||1)/1.2),gear=Math.min(4,Math.floor(p*5)),rpm=(p*5-gear);
  const fr=G.mode==='film'?40:G.mode==='count'?62+(keys.u?50:0):58+gear*9+Math.min(1.3,rpm)*72;
  eng.forEach(o=>o.frequency.setTargetAtTime(fr*o.m*1.5,t,.05));ef.frequency.setTargetAtTime(500+p*1500+(R.on?1200:0),t,.08);eg.gain.setTargetAtTime(live?.075:0,t,.1);
  const sk=Math.abs(R.dr)>.3;nz.f.frequency.setTargetAtTime(sk?2400:700,t,.05);nz.f.Q.value=sk?5:.6;ng.gain.setTargetAtTime(live?(sk?.2:R.on?.16:p*.03):0,t,.06);
@@ -310,6 +310,7 @@ function finish(){
 
 /* ---------- against a friend: both compute their own car and tell the other side where it is ---------- */
 const Duel=(()=>{
+const WILD=MAX*2.2; // no car is faster, whatever the other side says
 let q=null,line=null,timer=0,n=0,far=null,at=0,phase=0,off=0,trip=1e9,pings=0,go=0,dead=0,row=null,born=0,skipped=0,sim=0,acc=0;
 /* phase: 0 loading, 1 arriving, 2 on the grid, 3 racing, 4 finished, 5 left. off = clock of the other side minus mine, sim = the moment the cars on the screen belong to, acc = how fast the other car gains speed */
 const now=()=>performance.now(),r=(v,k)=>{const f=10**k;return Math.round(v*f)/f},num=(v,a,b)=>Number.isFinite(v)?clamp(v,a,b):0;
@@ -327,7 +328,7 @@ function tell(){
 function hear(m){
  if(!q||!m||typeof m!=='object'||!Number.isInteger(m.n)||!Number.isFinite(m.k)||far&&m.n<=far.n)return;
  const t=now();if(Number.isFinite(m.e)&&Number.isFinite(m.w)){const a=t-m.e-m.w;if(a>=0&&a<5000){pings++;trip+=.4;if(a<=trip){trip=a;off=m.k+a/2-t}}}
- const was=far,gap=was?(m.s-was.s)/1000:0;far=m;at=t;if(gap>.02)acc=gap<2?clamp((num(m.v,0,MAX*1.9)-num(was.v,0,MAX*1.9))/gap,-40,25):0;
+ const was=far,gap=was?(m.s-was.s)/1000:0;far=m;at=t;if(gap>.02)acc=gap<2?clamp((num(m.v,0,WILD)-num(was.v,0,WILD))/gap,-40,25):0;
  if(!q.host&&Number.isFinite(m.g)&&G.mode!=='race'&&G.mode!=='done')go=m.g-off;
  if(m.f>0&&!was?.f){if(G.mode==='race')toast(q.foe.n+' 到終點了');row?.(num(m.f,1,9e4))}
  if(m.p===5)gone(1)}
@@ -339,7 +340,7 @@ function beat(){
 /* the friend's car: shown where it must be by now, going by its last report */
 function move(o,dt){
  sim+=dt*1000;if(!far||far.d===undefined||!line){o.v=Math.max(0,o.v-18*dt);o.d+=o.v*dt;return}
- const age=clamp((sim-(num(far.s,0,1e12)-off))/1000,0,1.2),v0=num(far.v,0,MAX*1.9),on=acc<0?Math.min(age,v0/-acc):age,v=v0+acc*on,d=num(far.d,-60,(LAPS+3)*LEN)+(v0+v)/2*on,k=Math.min(1,dt*9);
+ const age=clamp((sim-(num(far.s,0,1e12)-off))/1000,0,1.2),v0=num(far.v,0,WILD),on=acc<0?Math.min(age,v0/-acc):age,v=v0+acc*on,d=num(far.d,-60,(LAPS+3)*LEN)+(v0+v)/2*on,k=Math.min(1,dt*9);
  o.v=v;o.d+=v*dt;const e=d-o.d;o.d+=Math.abs(e)>15?e:e*Math.min(1,dt*6);o.x+=(num(far.x,-4,4)-o.x)*k;o.tx=o.x;o.dr+=(num(far.dr,-1,1)-o.dr)*k;o.on=far.on?1:0;o.braking=far.b?1:0;
  o.pit=[0,1,2,3].includes(far.pit)?far.pit:0;o.py+=(num(far.py,-2,2)-o.py)*k;o.wait=Math.max(0,num(far.wa,0,9)-age);o.go=num(far.go,-500,500);if(far.f>0&&!o.fin)o.fin=num(far.f,1,9e4)}
 /* money and books. win = true or false */
@@ -412,7 +413,7 @@ const tune=(l,v=.12,type='triangle')=>{audio();if(ac&&G.sound)for(const[f,t,d]of
 
 /* ---------- showroom: the car stands in the part of the screen the panels leave free. It turns by itself, or drag it ---------- */
 let spin=0,drag=null,idle=0,eye=null;const enso=$('enso');
-$('stage').addEventListener('pointerdown',e=>{if(G.mode!=='menu')return;drag=e.clientX;$('stage').setPointerCapture(e.pointerId)});
+$('stage').addEventListener('pointerdown',e=>{if(G.mode!=='menu')return;Lobby.hold(e,Lobby.arg.pick);drag=e.clientX;$('stage').setPointerCapture(e.pointerId)});
 $('stage').addEventListener('pointermove',e=>{if(drag===null)return;spin+=(e.clientX-drag)*.009;drag=e.clientX;idle=2.5});
 for(const t of['pointerup','pointercancel'])$('stage').addEventListener(t,()=>drag=null);
 function showroom(dt){

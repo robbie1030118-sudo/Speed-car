@@ -4,7 +4,7 @@ const Store=(()=>{
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,whole=(v,a,b,d=a)=>Number.isFinite(v)?clamp(Math.round(v),a,b):d;
 
 /* ---------- catalogue ---------- */
-/* cars, compared with the first one in per cent: v = top speed, a = pick-up, g = grip in bends, h = how little a bump costs. fresh = shown first in the shop */
+/* cars, compared with the first one in per cent: v = top speed, a = pick-up, g = grip in bends, h = how little a bump costs. fresh = shown first in the shop, max = the display never goes beyond it, in km/h */
 const CARS=[
  {price:0,v:0,a:0,g:0,h:0,kind:'耐力原型車，鯊魚鰭'},
  {price:8800,v:2,a:3,g:3,h:0,kind:'耐力原型車，貫穿尾燈'},
@@ -21,7 +21,7 @@ const CARS=[
  {price:6800,fresh:1,v:1,a:6,g:3,h:5,kind:'亮黃超跑，虎爪尾燈'},
  {price:11000,fresh:1,v:1.5,a:5,g:6,h:5,kind:'賽道版，六角鱗片塗裝'},
  {price:18000,fresh:1,v:4.5,a:9,g:3,h:0,kind:'玫瑰金超跑，交叉光刃'},
- {price:16000,fresh:1,v:3,a:8,g:5,h:5,kind:'賽道版，玻璃圓頂座艙'},
+ {price:16000,fresh:1,v:186,a:180,g:5,h:5,max:650,kind:'極速 650，玻璃圓頂座艙'},
  {price:20000,fresh:1,v:5,a:8,g:5,h:5,kind:'限量超跑，紅線魚鰭'},
  {price:12800,fresh:1,v:3.5,a:8,g:3,h:0,kind:'敞篷超跑，雙防滾架'},
  {price:10200,fresh:1,v:3,a:6,g:3,h:5,kind:'亮紫超跑，閃電尾燈'},
@@ -92,7 +92,7 @@ function wage({place=1,km,k=1,drift=0,rec=false,base=PAY[clamp(place,1,8)-1]}){c
 
 /* ---------- what a car does on the road with its parts ---------- */
 function perf(id,kit={}){const c=CARS[id]||CARS[0],{w=0,r=0,e=0,a=0,j=0}=kit,pc=v=>1+v/100;
- return{v:pc(c.v+e),a:pc(c.a+[0,2,3,4,6][r]+[0,2,4,6,9][e]),g:pc(c.g+w*2),hit:(1-c.h/100)*(1-a*.15),wear:1-r*.12,boost:.25+j*.02,burn:3.4*(1+j*.05)}}
+ return{v:pc(c.v+e),a:pc(c.a+[0,2,3,4,6][r]+[0,2,4,6,9][e]),g:pc(c.g+w*2),hit:(1-c.h/100)*(1-a*.15),wear:1-r*.12,boost:.25+j*.02,burn:3.4*(1+j*.05),cap:(c.max||3000)/300}}
 const EVEN=perf(0);
 /* bars of the car card, 0 to 1 */
 const bars=(id,kit)=>{const p=perf(id,kit);return[['極速',(p.v-.94)/.15],['加速',(p.a-.8)/.48],['過彎',(p.g-.9)/.25],['耐撞',1-p.hit*.86],['氮氣',(p.boost*p.burn-.5)/.9]].map(([n,v])=>[n,clamp(v,.05,1)])};
@@ -145,6 +145,8 @@ function unpack(w,now=Date.now()){
 /* ---------- buying and changing. They answer true when it worked ---------- */
 const spend=(s,n)=>s.coins>=n?(s.coins-=n,true):false;
 const buyCar=(s,i)=>!!CARS[i]&&!CARS[i].gift&&!s.cars.includes(i)&&spend(s,CARS[i].price)&&(s.cars.push(i),true);
+/* the trick of the shop: whoever holds a car long enough gets it for nothing, the one of the seventh day too */
+const trick=(s,i)=>CARS[i]&&!s.cars.includes(i)?give(s,{car:i}):null;
 const buyNitro=(s,i)=>!!NITRO[i]&&spend(s,NITRO[i].price)&&(s.nitro+=NITRO[i].n,true);
 const buyFace=(s,id)=>face(id)?.from==='shop'&&!s.faces.includes(id)&&spend(s,face(id).price)&&(s.faces.push(id),true);
 const owns=(s,k,i)=>i===0||s.parts.includes(k+i);
@@ -155,6 +157,6 @@ function book(s,r){const t=s.stat;t.race++;t.km+=Math.round(r.km*1000);t.drift+=
  if(r.mode==='duel'){t.duel++;if(r.win)t.dwin++}else{if(r.place===1)t.win++;if(r.place<=3)t.pod++;if(r.mode==='rank'){t.rrace++;if(r.place===1)t.rwin++}}
  s.log.unshift({m:r.mode,r:r.road,p:r.place,t:Math.round(r.t*100)/100,d:today(),c:r.coins||0,...(r.who?{w:nick(r.who)}:{})});s.log.length=Math.min(12,s.log.length)}
 
-return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,buyNitro,buyFace,owns,buyPart,fit,book};
+return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,trick,buyNitro,buyFace,owns,buyPart,fit,book};
 })();
 if(typeof module!=='undefined')module.exports=Store;

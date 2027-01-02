@@ -198,7 +198,7 @@ const viewH=p=>height>width?clamp(50+p*6,46,60):78+p*9;
 function chase(dt,s,st){
  const p=s.v/TOP,tall=height>width,x=s.x*HW,back=(tall?8.2:6.3)+p*.5+(s.on?.5:0),up=tall?2.9:2.15;
  camX+=(x*.9-camX)*(1-Math.exp(-dt*6.5));turn+=(s.st*.02+s.dr*.035-turn)*Math.min(1,dt*5);
- const j=calm?0:shake*.16+(p>1.02?(p-1)*.06:0),r=()=>(Math.random()-.5)*j;
+ const j=calm?0:shake*.16+(p>1.02?Math.min(.035,(p-1)*.06):0),r=()=>(Math.random()-.5)*j;
  let a=World.at(s.d-back,camX+r(),up+r()),b=World.at(s.d+11,lerp(camX,x,.55)+r(),.95+r()),f=viewH(Math.max(0,p-.25))+(s.on?4:0);
  pv=clamp(pv+(s.pit===2||s.pit===1&&s.go<9?1:-1)*dt/(s.pit===3?1.1:.9),0,1);
  if(pv>0){const k=ss(0,1,pv),c=World.at(s.d+(tall?6.6:4.9),-PIT.box+(tall?4.4:5.1),tall?2.1:1.55),e=World.at(s.d-(tall?.2:.5),-PIT.box-(tall?0:.5),.72);a=a.map((v,i)=>lerp(v,c[i],k));b=b.map((v,i)=>lerp(v,e[i],k));f=lerp(f,tall?50:64,k)}
@@ -237,7 +237,7 @@ function frame(dt,raw,mode,s,keys){
   for(let i=0;i<n;i++){const u=cars[i];if(!u.g.visible)continue;F.copy(cam.position);u.g.updateMatrixWorld();u.g.worldToLocal(F);if(Math.abs(F.x)<list[i].len/2+.35&&Math.abs(F.z)<1.35&&F.y<1.75)u.g.visible=false} // never look out of another car
  }
  if(mode==='count')W.lights(s.cnt>3.6?0:clamp(Math.floor((3.6-s.cnt)/.72)+1,0,5));else W.lights(0,mode==='race'&&s.t<4);
- rush.visible=!calm&&mode==='race'&&!!s.on;if(rush.visible)rush.userData.run(dt,s.v*1.3);
+ rush.visible=!calm&&mode==='race'&&(!!s.on||s.v>TOP*1.5);if(rush.visible)rush.userData.run(dt,s.v*1.3);
  smoke.step(dt);glow.step(dt);shake=Math.max(0,shake-dt*2.4);draw()}
 function effects(dt,s,mode,x,yaw,off,p){
  const T=W.T,dr=Math.abs(s.dr),slide=dr>.35&&s.v>12,c=Math.cos(yaw),n=Math.sin(yaw),side=me.wheels[0].st.position.z,rear=-1.32,burn=s.launch>0;

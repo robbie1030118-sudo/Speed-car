@@ -220,6 +220,10 @@ ol.list{list-style:none;margin:0;padding:0}
 .list b{font-size:21px;line-height:1.2}
 #dW{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin:0 0 12px;font-weight:700}#dW .coin{font-size:26px;color:#ffe27a}#dW small{font-size:14px}
 #dS{display:flex;align-items:center;gap:14px;background:var(--tile);padding:8px 14px;margin:0 0 12px;font-weight:700}#dS .badge{width:58px}#dS b{font-size:24px;line-height:1.2;display:block}
+/* counts down while a car of the shop is held */
+#hold{position:fixed;z-index:8;width:104px;height:104px;margin:-138px 0 0 -52px;border-radius:50%;display:grid;place-items:center;pointer-events:none;background:conic-gradient(var(--gold) calc(var(--p)*360deg),#454c54 0)}
+#hold b{width:84px;height:84px;border-radius:50%;background:var(--ink);display:grid;place-content:center;justify-items:center;font-size:40px;line-height:1}
+#hold b::after{content:"外掛";font:700 14px/1.3 var(--sans);color:var(--gold)}
 #gift{text-align:center;width:min(400px,calc(100vw - 32px))}#gift h2{font-size:42px}#gP{width:150px;margin:6px auto 10px}#gP.wide{width:100%}#gN{display:block;font-size:26px}
 #call .who2{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center}#call h2{font-size:36px}
 
@@ -293,6 +297,7 @@ ol.list{list-style:none;margin:0;padding:0}
 
 <section id="panel" aria-labelledby="pT" hidden><header><button id="back" class="back">返回</button><h2 id="pT"></h2></header><div id="body"></div><div id="foot"></div></section>
 <div id="note" role="status" hidden></div>
+<div id="hold" aria-hidden="true" hidden><b></b></div>
 
 <div id="hud" hidden>
   <div class="plate" id="pos"><b><span id="pN">8</span><small id="pA">/8</small></b></div>

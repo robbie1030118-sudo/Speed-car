@@ -117,6 +117,17 @@ function won(g){
  shut=close;draw();box.hidden=false;veil();acts.querySelector('button').focus()}
 const veil=()=>{$('veil').hidden=$('gift').hidden&&$('call').hidden}; // behind a card that wants an answer
 
+/* ---------- the trick: hold a car of the shop for half a minute, its card or the car itself, and it is yours ---------- */
+const HOLD=30,cars=()=>at==='shop'&&(arg.tab||'car')==='car';
+let press=null,spent=0; // press = {i: car, id: pointer, x, y: where, t: since when, left: seconds on show, tick: timer}, spent = its time is over: letting go must not push a button of the card
+function drop(){if(press)clearInterval(press.tick);press=null;$('hold').hidden=true}
+function hold(e,i){if(press)return;if(!e.button&&cars()&&Store.CARS[i]&&!S.cars.includes(i))press={i,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),left:0,tick:setInterval(held,100)}}
+function held(){
+ const p=press,s=(performance.now()-p.t)/1000,left=Math.ceil(HOLD-s),e=$('hold');if(!cars()||api.G.mode!=='menu'||!$('gift').hidden||!$('call').hidden)return drop();
+ if(s>=HOLD){drop();const g=Store.trick(S,p.i);if(g){spent=1;arg.pick=p.i;won(g)}return}
+ if(s<1||left===p.left)return e.style.setProperty('--p',s/HOLD);
+ p.left=left;e.firstChild.textContent=left;e.style.cssText=`--p:${s/HOLD};left:${Math.min(innerWidth-58,Math.max(58,p.x))}px;top:${Math.max(146,p.y)}px`;e.hidden=false;if(left<=5)api.click()}
+
 /* ---------- moving between views ---------- */
 function top(){ // plate, purse and dots
  const t=Store.tier(S.rank.n);$('meF').replaceChildren(Art.face(S.face));$('meN').textContent=S.name;$('meT').replaceChildren(h('i',{cls:'gem',css:'background:'+t.color}),t.name+' '+t.star+' 星',...(Account.st==='in'?[Art.icon('cloud',Account.err?'bad':'')]:[]));
@@ -158,6 +169,11 @@ function init(save,a){
  S=save;api=a;
  const ic={bEvent:'event',bShop:'shop',bGarage:'garage',bFriends:'friends'};for(const i in ic){$(i).prepend(Art.icon(ic[i]));$(i).onclick=()=>go(ic[i])}
  $('me').onclick=()=>go('me');$('purse').onclick=()=>go('shop',{tab:'nitro'});$('pC').before(Art.icon('coin'));$('pB2').before(Art.icon('nitro'));$('back').prepend(Art.icon('back'));$('back').onclick=back;$('mBack').prepend(Art.icon('back'));$('mBack').onclick=back;
- $('bStart').onclick=()=>{api.click();go('mode')};$('mFree').onclick=()=>{api.click();go('free')};$('mRank').onclick=()=>{api.click();go('rank')};top()}
-return{init,go,back,draw,top,note,veil,bottle,google,scene,room,h,get at(){return at},get arg(){return arg},renew(s){S=s;top();if(VIEW[at])draw()},raced(){road=null}};
+ $('bStart').onclick=()=>{api.click();go('mode')};$('mFree').onclick=()=>{api.click();go('free')};$('mRank').onclick=()=>{api.click();go('rank')};
+ const b=$('body'),mine=f=>e=>{if(press&&e.pointerId===press.id)f(e)};b.addEventListener('pointerdown',e=>{const k=e.target.closest('.tile')?.dataset.k;if(k?.startsWith('c-'))hold(e,+k.slice(2))});
+ addEventListener('pointermove',mine(e=>{if(!e.buttons||Math.hypot(e.clientX-press.x,e.clientY-press.y)>60)drop()}));for(const t of['pointerup','pointercancel'])addEventListener(t,mine(drop));addEventListener('blur',drop);document.addEventListener('visibilitychange',drop);
+ b.addEventListener('touchmove',e=>{if(press&&e.cancelable&&performance.now()-press.t>400)e.preventDefault()},{passive:false});addEventListener('contextmenu',e=>{if(press)e.preventDefault()}); // a finger never lies quite still: the list must not run away under it
+ addEventListener('pointerdown',()=>spent=0,true);addEventListener('click',e=>{if(spent&&e.detail){spent=0;e.stopPropagation()}},true);
+ top()}
+return{init,go,back,draw,top,hold,note,veil,bottle,google,scene,room,h,get at(){return at},get arg(){return arg},renew(s){S=s;top();if(VIEW[at])draw()},raced(){road=null}};
 })();
