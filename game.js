@@ -465,7 +465,7 @@ const tune=(l,v=.12,type='triangle')=>{audio();if(ac&&G.sound)for(const[f,t,d]of
 
 /* ---------- showroom: the car stands in the part of the screen the panels leave free. It turns by itself, or drag it ---------- */
 let spin=0,drag=null,idle=0,eye=null;const enso=$('enso');
-$('stage').addEventListener('pointerdown',e=>{if(G.mode!=='menu')return;Lobby.hold(e,Lobby.arg.pick);drag=e.clientX;$('stage').setPointerCapture(e.pointerId)});
+$('stage').addEventListener('pointerdown',e=>{if(G.mode!=='menu')return;Lobby.hold(e);drag=e.clientX;$('stage').setPointerCapture(e.pointerId)});
 $('stage').addEventListener('pointermove',e=>{if(drag===null)return;spin+=(e.clientX-drag)*.009;drag=e.clientX;idle=2.5});
 for(const t of['pointerup','pointercancel'])$('stage').addEventListener(t,()=>drag=null);
 function showroom(dt){

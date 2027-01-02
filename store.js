@@ -108,12 +108,13 @@ const nick=(v,d='車手')=>([...(typeof v==='string'?v:'').normalize('NFC').repl
 const plain=v=>String(v??'').normalize('NFKC').trim().toLowerCase().slice(0,16),pieces=v=>{const c=[...plain(v)],o=new Set();for(let i=0;i<c.length;i++)for(let j=i+1;j<=c.length;j++)o.add(c.slice(i,j).join(''));return[...o].slice(0,160)};
 const fresh=()=>({v:1,at:0,id:code(),name:'車手',face:'h1',faces:[],coins:1200,nitro:2,cars:[0],car:0,rig:0,parts:[],kit:{},day:{n:0,last:''},got:[],rank:{n:0,best:0},
  stat:{race:0,win:0,pod:0,km:0,drift:0,rrace:0,rwin:0,duel:0,dwin:0,day:0,roads:[]},log:[],friends:[],out:[],take:true});
+const MOST={coins:9999999,nitro:999}; // more than this nobody can own
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},arr=v=>Array.isArray(v)?v:[],uniq=a=>[...new Set(a)];
 const friend=f=>known(obj(f).c)?{c:f.c,n:nick(f.n),a:face(f.a)?f.a:'h1',r:whole(f.r,0,999),w:whole(f.w,0,9999),l:whole(f.l,0,9999)}:null;
 /* a save from disk, from the account or from an older version becomes a whole one. Fields this version does not know are kept */
 function mend(raw){
  const d=fresh(),s={...d,...obj(raw)};
- s.v=1;s.at=whole(s.at,0,9e15);if(!CODE.test(s.id))s.id=d.id;s.name=nick(s.name);s.coins=whole(s.coins,0,9999999);s.nitro=whole(s.nitro,0,999);
+ s.v=1;s.at=whole(s.at,0,9e15);if(!CODE.test(s.id))s.id=d.id;s.name=nick(s.name);s.coins=whole(s.coins,0,MOST.coins);s.nitro=whole(s.nitro,0,MOST.nitro);
  {const all=uniq([...arr(s.cars),...arr(s.newer)].filter(i=>Number.isInteger(i)&&i>=0&&i<99));s.cars=uniq([0,...all.filter(i=>CARS[i])]);s.newer=all.filter(i=>!CARS[i]);if(!s.newer.length)delete s.newer} // newer = cars of a later version: they wait here
  if(!s.cars.includes(s.car))s.car=s.cars.at(-1);s.rig=whole(s.rig,0,1);
  const own=p=>/^[wreajc]\d$/.test(p)&&+p[1]>0&&PARTS[p[0]].n[+p[1]];s.parts=uniq(arr(s.parts).filter(own));
@@ -146,8 +147,17 @@ function unpack(w,now=Date.now()){
 /* ---------- buying and changing. They answer true when it worked ---------- */
 const spend=(s,n)=>s.coins>=n?(s.coins-=n,true):false;
 const buyCar=(s,i)=>!!CARS[i]&&!CARS[i].gift&&!s.cars.includes(i)&&spend(s,CARS[i].price)&&(s.cars.push(i),true);
-/* the trick of the shop: whoever holds a car long enough gets it for nothing, the one of the seventh day too */
-const trick=(s,i)=>CARS[i]&&!s.cars.includes(i)?give(s,{car:i}):null;
+/* the trick: whoever holds a thing long enough gets it for nothing. g = what is held: {car}, {part}, {face}, {nitro}, {coins}, {tier: 0 to 5} or {full: car} = the best level of all five parts on that car.
+   lacks = is it something this player does not have yet */
+const BEST=[...'wreaj'],full=(s,i)=>BEST.every(k=>s.kit[i]?.[k]===4);
+function lacks(s,g){
+ if(g.car!=null)return!!CARS[g.car]&&!s.cars.includes(g.car);if(g.full!=null)return s.cars.includes(g.full)&&!full(s,g.full);if(g.tier!=null)return!!TIERS[g.tier]&&tier(s.rank.n).i!==g.tier;
+ if(g.part)return/^[wreajc][1-9]$/.test(g.part)&&!!PARTS[g.part[0]].n[g.part[1]]&&!s.parts.includes(g.part);if(g.face)return!!face(g.face)&&!has(s,g.face);
+ return g.coins>0&&s.coins<MOST.coins||g.nitro>0&&s.nitro<MOST.nitro}
+function trick(s,g){
+ if(!lacks(s,g))return null;if(g.tier!=null){s.rank.n=g.tier*3;s.rank.best=Math.max(s.rank.best,s.rank.n);return g}
+ if(g.full!=null){for(const k of BEST){if(!s.parts.includes(k+4))s.parts.push(k+4);fit(s,k,4,g.full)}return g}
+ give(s,g);for(const k in MOST)s[k]=Math.min(s[k],MOST[k]);return g}
 const buyNitro=(s,i)=>!!NITRO[i]&&spend(s,NITRO[i].price)&&(s.nitro+=NITRO[i].n,true);
 const buyFace=(s,id)=>face(id)?.from==='shop'&&!s.faces.includes(id)&&spend(s,face(id).price)&&(s.faces.push(id),true);
 const owns=(s,k,i)=>i===0||s.parts.includes(k+i);
@@ -158,6 +168,6 @@ function book(s,r){const t=s.stat;t.race++;t.km+=Math.round(r.km*1000);t.drift+=
  if(r.mode==='duel'){t.duel++;if(r.win)t.dwin++}else{if(r.place===1)t.win++;if(r.place<=3)t.pod++;if(r.mode==='long')t.day++;if(r.mode==='rank'){t.rrace++;if(r.place===1)t.rwin++}}
  s.log.unshift({m:r.mode,r:r.road,p:r.place,t:Math.round(r.t*100)/100,d:today(),c:r.coins||0,...(r.who?{w:nick(r.who)}:{})});s.log.length=Math.min(12,s.log.length)}
 
-return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,trick,buyNitro,buyFace,owns,buyPart,fit,book};
+return{CARS,PARTS,NITRO,FACES,DAYS,GOALS,TIERS,STARS,EVEN,CODE,UID,known,plain,pieces,played,cost,face,gift,today,ready,week,daily,goal,open,waiting,tier,ranked,wage,perf,bars,nick,fresh,mend,merge,pack,unpack,friend,has,buyCar,full,lacks,trick,buyNitro,buyFace,owns,buyPart,fit,book};
 })();
 if(typeof module!=='undefined')module.exports=Store;

@@ -13,7 +13,7 @@ const carPic=i=>h('i',{cls:'pic car',css:`background-position:${i%4*100/3}% ${Ma
 const coatPic=(i,car)=>{const p=Parts.COATS[i]||Cars.LIST[car].pal;return h('i',{cls:'pic coat',css:`background:linear-gradient(115deg,${p.a} 62%,${p.b} 62% 84%,${p.a} 84%)`})};
 const facePic=id=>h('i',{cls:'pic mug'},Art.face(id));
 /* picture and words for anything that can be given away */
-const thing=g=>g.coins?[h('i',{cls:'pic ico1'},Art.icon('coin')),num(g.coins)+' 金幣']:g.nitro?[h('i',{cls:'pic ico1'},Art.icon('nitro')),'氮氣 '+g.nitro+' 瓶']:g.face?[facePic(g.face),Store.face(g.face).name+'頭像']:g.part?[partPic(g.part[0],+g.part[1]),Store.PARTS[g.part[0]].n[+g.part[1]]]:g.car===-1?[h('i',{cls:'pic ico1'},Art.icon('garage')),'一台車']:[carPic(g.car),Cars.LIST[g.car].name];
+const thing=g=>g.coins?[h('i',{cls:'pic ico1'},Art.icon('coin')),num(g.coins)+' 金幣']:g.nitro?[h('i',{cls:'pic ico1'},Art.icon('nitro')),'氮氣 '+g.nitro+' 瓶']:g.face?[facePic(g.face),Store.face(g.face).name+'頭像']:g.part?[g.part[0]==='c'?coatPic(+g.part[1],S.car):partPic(g.part[0],+g.part[1]),Store.PARTS[g.part[0]].n[+g.part[1]]]:g.tier!=null?[h('i',{cls:'pic ico1'},Art.badge(Store.tier(g.tier*3),false)),Store.TIERS[g.tier].name]:g.full!=null?[carPic(g.full),Cars.LIST[g.full].name+' 滿級']:g.car===-1?[h('i',{cls:'pic ico1'},Art.icon('garage')),'一台車']:[carPic(g.car),Cars.LIST[g.car].name];
 
 /* ---------- small pieces ---------- */
 const tabs=(list,now,f)=>h('div',{cls:'tabs',role:'group',css:`--n:${list.length>5?4:list.length}`},list.map(([k,t,n])=>h('button',{type:'button','aria-pressed':k===now?'true':'false',k:'tab-'+k,on:()=>f(k)},t,n?h('em',{},String(n)):null)));
@@ -50,7 +50,7 @@ me:{title:'戰績',draw(b){
  const t=Store.tier(S.rank.n),s=S.stat,rows=[['出賽',num(s.race)+' 場'],['冠軍',num(s.win)+' 次'],['前三名',num(s.pod)+' 次'],['冠軍率',s.race-s.duel?Math.round(s.win/(s.race-s.duel)*100)+'%':'還沒有'],['排位賽',num(s.rrace)+' 場'],['1 對 1',s.duel?s.dwin+' 勝 '+(s.duel-s.dwin)+' 敗':'還沒比過'],['跑過',num(s.km/1000)+' 公里'],['甩尾',num(s.drift)+' 公尺']];
  b.append(h('div',{cls:'who'},h('button',{type:'button',cls:'mug',k:'mug','aria-label':'換頭像',on:()=>go('faces')},Art.face(S.face),h('span',{},'換頭像')),
   h('div',{},h('label',{for:'nick'},'名字'),h('input',{id:'nick',k:'nick',type:'text',value:S.name,maxlength:10,autocomplete:'off',spellcheck:'false',onchange:e=>{S.name=Store.nick(e.target.value);e.target.value=S.name;keep();api.hello()},onkeydown:e=>{if(e.key==='Enter')e.target.blur()}}),Net.KIND==='room'?h('p',{},'好友代碼 ',h('b',{},S.id)):Account.st==='in'&&h('p',{},'朋友搜尋這個名字就能找到你')),
-  h('div',{cls:'tier'},Art.badge(t),h('span',{cls:'ink'},t.name))),account(),
+  h('div',{cls:'tier',k:'up'},Art.badge(t),h('span',{cls:'ink'},t.name))),account(),
   h('dl',{cls:'facts'},rows.map(([a,v])=>h('div',{},h('dt',{},a),h('dd',{},v)))),
   h('h3',{},'各賽道最佳成績'),h('ul',{cls:'rows'},[...api.TRACKS,{id:'lm24h',name:'薩爾特 24 小時'}].map(r=>{const l=[0,1,2,'r'].map(d=>[d,api.best[r.id+d]]).filter(q=>q[1]).sort((x,y)=>x[1].t-y[1].t)[0];return h('li',{},h('span',{},r.name),l?[h('small',{},l[0]==='r'?'排位':api.DIFF[l[0]][0]),h('b',{},api.fmt(l[1].t))]:h('small',{},'還沒跑過'))})),
   ...(S.log.length?[h('h3',{},'最近的比賽'),h('ul',{cls:'rows'},S.log.map(l=>{const r=api.TRACKS.find(q=>q.id===l.r);return h('li',{},h('span',{},(r?r.name:'')+(l.w?' 對 '+l.w:'')),h('small',{},{free:'一般場',rank:'排位',duel:'1 對 1',long:'耐力賽'}[l.m]||''),h('b',{},l.m==='duel'?(l.p===1?'勝':'敗'):'第 '+l.p+' 名'))}))]:[]))}},
@@ -61,17 +61,17 @@ faces:{title:'頭像',up:'me',draw(b){
 
 event:{title:'活動中心',draw(b,f){
  const week=Store.week(S),can=Store.ready(S);
- b.append(h('p',{},'每天來領一樣，不用連續。領滿七天就送一台車。'),h('ol',{cls:'days'},week.map((d,i)=>{const[pic,name]=thing(d.g);return h('li',{cls:d.st+(i===6?' big':'')},h('span',{cls:'ink'},'第'+TEN[i]+'天'),pic,h('span',{cls:'nm'},name),d.st==='got'?h('span',{cls:'lock ok'},Art.icon('check')):null)})),
-  h('h3',{},'挑戰'),h('ul',{cls:'goals'},Store.GOALS.map(g=>{const[a,n]=g.has(S),got=S.got.includes(g.id),ok=Store.open(S,g),[pic,name]=thing(g.give);return h('li',{cls:got?'got':''},pic,h('div',{},h('span',{},g.text),h('small',{},got?'已領取：'+name:name+'（'+num(Math.min(a,n))+' / '+num(n)+'）'),!got&&h('i',{cls:'track'},h('i',{css:`width:${Math.min(1,a/n)*100}%`}))),ok?h('button',{type:'button',cls:'go',k:'g-'+g.id,on:()=>{const r=Store.goal(S,g.id);if(r)won(r)}},'領取'):null)})));
+ b.append(h('p',{},'每天來領一樣，不用連續。領滿七天就送一台車。'),h('ol',{cls:'days'},week.map((d,i)=>{const[pic,name]=thing(d.g);return h('li',{k:'d-'+i,cls:d.st+(i===6?' big':'')},h('span',{cls:'ink'},'第'+TEN[i]+'天'),pic,h('span',{cls:'nm'},name),d.st==='got'?h('span',{cls:'lock ok'},Art.icon('check')):null)})),
+  h('h3',{},'挑戰'),h('ul',{cls:'goals'},Store.GOALS.map(g=>{const[a,n]=g.has(S),got=S.got.includes(g.id),ok=Store.open(S,g),[pic,name]=thing(g.give);return h('li',{k:'q-'+g.id,cls:got?'got':''},pic,h('div',{},h('span',{},g.text),h('small',{},got?'已領取：'+name:name+'（'+num(Math.min(a,n))+' / '+num(n)+'）'),!got&&h('i',{cls:'track'},h('i',{css:`width:${Math.min(1,a/n)*100}%`}))),ok?h('button',{type:'button',cls:'go',k:'g-'+g.id,on:()=>{const r=Store.goal(S,g.id);if(r)won(r)}},'領取'):null)})));
  f.append(can?h('button',{type:'button',cls:'go',k:'claim',on:()=>{const r=Store.daily(S);if(r)won(r)}},'領取今天的獎品'):h('button',{type:'button',cls:'go',disabled:true},'今天領過了，明天再來'))}},
 
 shop:{title:'商城',draw(b,f){
  const t=arg.tab||'car';b.append(tabs([['car','賽車'],['nitro','氮氣'],['part','零件'],['coat','烤漆'],['face','頭像']],t,k=>{arg={tab:k};draw(true)}));
- if(t==='car'){const i=arg.pick??=Store.CARS.map((c,i)=>i).filter(i=>!S.cars.includes(i)&&!Store.CARS[i].gift).sort((a,b)=>(Store.CARS[b].fresh||0)-(Store.CARS[a].fresh||0)||Store.CARS[a].price-Store.CARS[b].price)[0]??S.car,c=Store.CARS[i],own=S.cars.includes(i);
+ if(t==='car'){const i=arg.pick??=Store.CARS.map((c,i)=>i).filter(i=>!S.cars.includes(i)&&!Store.CARS[i].gift).sort((a,b)=>(Store.CARS[b].fresh||0)-(Store.CARS[a].fresh||0)||Store.CARS[a].price-Store.CARS[b].price)[0]??S.car;
   const row=(t,f)=>b.append(h('h3',{cls:'ink'},t),h('div',{cls:'tiles'},Store.CARS.map((c,i)=>({c,i})).filter(f).sort((a,b)=>(a.c.gift||0)-(b.c.gift||0)||a.c.price-b.c.price).map(({c,i})=>tile({k:'c-'+i,now:arg.pick===i,on:()=>{arg.pick=i;draw()}},carPic(i),Cars.LIST[i].name,null,S.cars.includes(i)?mark('已擁有','own'):c.gift?mark('第七天送','gift'):mark(coins(c.price))))));row('新車',q=>q.c.fresh);row('經典',q=>!q.c.fresh);
-  f.append(h('div',{cls:'about'},h('b',{},Cars.LIST[i].name),h('small',{},c.kind)),bars(i,{},S.car===i?null:undefined),own?h('button',{type:'button',cls:S.car===i?'alt':'go',disabled:S.car===i,k:'buy',on:()=>{S.car=i;keep();draw()}},S.car===i?'正在開這台':'開這台'):c.gift?h('button',{type:'button',cls:'go',k:'buy',on:()=>go('event')},'去活動中心領'):buy(c.price,'購買',()=>{const ok=Store.buyCar(S,i);if(ok){S.car=i;note(Cars.LIST[i].name+' 是你的了')}return ok}))}
- else if(t==='nitro')b.append(h('div',{cls:'big1'},h('i',{cls:'pic ico1'},Art.icon('nitro')),h('div',{},h('b',{},'你有 '+S.nitro+' 瓶'),h('p',{},'買一瓶有兩條全滿的氮氣。第一條用完，才會有第二條。'),h('p',{},'一場比賽最多用一瓶，路上不會有。比賽時按住 Shift（手機按「氮氣」）就加速。'))),
-  h('div',{cls:'offers'},Store.NITRO.map((n,i)=>h('div',{},h('b',{},n.n+' 瓶'),i?h('small',{},'比單買省 '+(Store.NITRO[0].price*n.n-n.price)):null,buy(n.price,'購買',()=>Store.buyNitro(S,i)&&(note('買到 '+n.n+' 瓶氮氣'),true),'n-'+i)))));
+  carFoot(f,i)}
+ else if(t==='nitro')b.append(h('div',{cls:'big1',k:'o-1'},h('i',{cls:'pic ico1'},Art.icon('nitro')),h('div',{},h('b',{},'你有 '+S.nitro+' 瓶'),h('p',{},'買一瓶有兩條全滿的氮氣。第一條用完，才會有第二條。'),h('p',{},'一場比賽最多用一瓶，路上不會有。比賽時按住 Shift（手機按「氮氣」）就加速。'))),
+  h('div',{cls:'offers'},Store.NITRO.map((n,i)=>h('div',{k:'o-'+i},h('b',{},n.n+' 瓶'),i?h('small',{},'比單買省 '+(Store.NITRO[0].price*n.n-n.price)):null,buy(n.price,'購買',()=>Store.buyNitro(S,i)&&(note('買到 '+n.n+' 瓶氮氣'),true),'n-'+i)))));
  else if(t==='part'){b.append(h('p',{},'零件買一次，每台車都能裝。點一下先在車上看看。'));for(const k of'wreaj')b.append(h('h3',{cls:'ink'},Store.PARTS[k].name),h('div',{cls:'tiles four'},[1,2,3,4].map(i=>partTile(k,i))));partFoot(f)}
  else if(t==='coat'){b.append(h('div',{cls:'tiles four'},Parts.COATS.map((c,i)=>i?partTile('c',i):null)));partFoot(f)}
  else{const l=Store.FACES.filter(x=>x.from==='shop'),x=l.find(q=>q.id===arg.pick)||l[0];b.append(h('div',{cls:'tiles'},l.map(q=>tile({k:'f-'+q.id,now:x===q,on:()=>{arg.pick=q.id;draw()}},facePic(q.id),q.name,null,Store.has(S,q.id)?mark('已擁有','own'):mark(coins(q.price))))),h('p',{},'其他頭像在活動中心領。'));
@@ -79,7 +79,11 @@ shop:{title:'商城',draw(b,f){
 
 garage:{title:'車庫',draw(b,f){
  const k=arg.tab||'car';b.append(tabs([['car','賽車'],...Object.entries(Store.PARTS).map(([q,p])=>[q,p.name]),['rig','貨櫃車']],k,q=>{arg={tab:q};draw(true)}));
- if(k==='car'){b.append(h('div',{cls:'tiles'},S.cars.map(i=>tile({k:'c-'+i,now:S.car===i,on:()=>{S.car=i;keep();draw()}},carPic(i),Cars.LIST[i].name,Store.CARS[i].kind,S.car===i?mark('出賽中','own'):null)),h('button',{type:'button',cls:'tile more',k:'more',on:()=>go('shop',{tab:'car'})},Art.icon('plus'),h('span',{cls:'nm'},'去商城買車'))));f.append(h('div',{cls:'about'},h('b',{},Cars.LIST[S.car].name),h('small',{},'有裝的零件都算進去')),bars(S.car,kit()))}
+ if(k==='car'){ // first the cars that are there, then the others: locked, but they can be looked at and bought
+  const see=seen(),rest=Store.CARS.map((c,i)=>i).filter(i=>!S.cars.includes(i)).sort((a,b)=>(Store.CARS[a].gift||0)-(Store.CARS[b].gift||0)||Store.CARS[a].price-Store.CARS[b].price);
+  b.append(h('div',{cls:'tiles'},S.cars.map(i=>{const now=S.car===i,best=Store.full(S,i);return tile({k:'c-'+i,now:i===(see??S.car),on:()=>{S.car=i;arg.see=null;keep();draw()}},carPic(i),Cars.LIST[i].name,Store.CARS[i].kind,now||best?mark([now&&'出賽中',best&&'滿級'].filter(Boolean).join('，'),'own'):null)}),h('button',{type:'button',cls:'tile more',k:'more',on:()=>go('shop',{tab:'car'})},Art.icon('plus'),h('span',{cls:'nm'},'去商城買車'))));
+  if(rest.length)b.append(h('h3',{},'還沒有的車'),h('div',{cls:'tiles'},rest.map(i=>tile({k:'c-'+i,now:see===i,cls:'off',on:()=>{arg.see=i;draw()}},carPic(i),Cars.LIST[i].name,null,[h('span',{cls:'lock'},Art.icon('lock')),Store.CARS[i].gift?mark('第七天送','gift'):mark(coins(Store.CARS[i].price))]))));
+  if(see!=null)carFoot(f,see,kit(see));else f.append(h('div',{cls:'about'},h('b',{},Cars.LIST[S.car].name),h('small',{},'有裝的零件都算進去')),bars(S.car,kit()))}
  else if(k==='rig')b.append(h('p',{},'一台貨櫃車只載一台車。'),h('div',{cls:'tiles two'},Cars.RIGS.map((r,i)=>tile({k:'r-'+i,now:S.rig===i,on:()=>{S.rig=i;keep();draw()}},rigPic(i),r.name,null,S.rig===i?mark('使用中','own'):null))));
  else{b.append(h('p',{cls:'does'},Store.PARTS[k].does+'。買一次，每台車都能裝。'),h('div',{cls:'tiles '+(k==='c'?'four':'kit')},Store.PARTS[k].n.map((n,i)=>partTile(k,i))));partFoot(f)}}},
 
@@ -104,7 +108,8 @@ long:{title:'耐力賽',up:'mode',draw(b,f){ // the 24 hours: first the race tha
 
 rank:{title:'排位',draw(b,f){
  const t=Store.tier(S.rank.n),r=api.TRACKS[drawn()],next=Store.TIERS[t.i+1];
- b.append(h('div',{cls:'tierbig'},Art.badge(t),h('div',{},h('b',{cls:'ink'},t.name),h('p',{},next?'再拿 '+(3-t.star)+' 顆星升上'+next.name:'最高段位，星星可以一直累積'))),
+ b.append(h('div',{cls:'tierbig'},h('span',{k:'up'},Art.badge(t)),h('div',{},h('b',{cls:'ink'},t.name),h('p',{},next?'再拿 '+(3-t.star)+' 顆星升上'+next.name:'最高段位，星星可以一直累積'))),
+  h('div',{cls:'ladder',role:'group','aria-label':'全部的段位'},Store.TIERS.map((q,i)=>h('button',{type:'button',cls:i===t.i?'now':i>t.i?'off':'',k:'tier-'+i,on:()=>note(i===t.i?'你現在是'+q.name:i<t.i?'你已經比'+q.name+'高了':'再拿 '+(i*3-S.rank.n)+' 顆星就是'+q.name)},Art.badge(Store.tier(i*3),false),h('span',{},q.name)))),
   h('div',{cls:'roadbig',css:`background-image:url(img/${r.id}.jpg)`},h('small',{},'系統抽到的賽道'),h('b',{},r.name),h('span',{},(r.len/1000).toFixed(1)+' 公里，'+r.laps+' 圈')),
   h('ul',{cls:'rules'},[['第 1 名','+2 星'],['第 2、3 名','+1 星'],['第 4、5 名','不變'],['第 6 名以後',S.rank.n<3?'不扣星':'-1 星']].map(([a,v])=>h('li',{},h('span',{},a),h('b',{},v)))),
   bottle(),sky(r.laps),h('p',{cls:'hint'},'對手是電腦車手，段位越高越快。中途離開算最後一名。'));
@@ -112,8 +117,12 @@ rank:{title:'排位',draw(b,f){
 };
 let road=null;const drawn=()=>road??=(()=>{const last=S.log.find(l=>l.m==='rank')?.r,l=api.TRACKS.map((t,i)=>i).filter(i=>api.TRACKS[i].id!==last);return l[Math.floor(Math.random()*l.length)]})(); // circuit of the next ranked race
 
-/* ---------- parts, in the garage and in the shop ---------- */
+/* ---------- cars and parts, in the garage and in the shop ---------- */
+function carFoot(f,i,k={}){
+ const c=Store.CARS[i],own=S.cars.includes(i);f.append(h('div',{cls:'about'},h('b',{},Cars.LIST[i].name),h('small',{},c.kind)),bars(i,k),own?h('button',{type:'button',cls:S.car===i?'alt':'go',disabled:S.car===i,k:'buy',on:()=>{S.car=i;keep();draw()}},S.car===i?'正在開這台':'開這台'):
+  c.gift?h('button',{type:'button',cls:'go',k:'buy',on:()=>go('event')},'去活動中心領'):buy(c.price,'購買',()=>{const ok=Store.buyCar(S,i);if(ok){S.car=i;note(Cars.LIST[i].name+' 是你的了')}return ok}))}
 const picked=()=>arg.try||null; // [part, level] only looked at, not owned
+const seen=()=>at==='garage'&&arg.see!=null&&arg.see!==S.car?arg.see:null; // the same for a car of the garage
 function partTile(k,i){
  const own=Store.owns(S,k,i),on=(kit()[k]||0)===i,p=picked(),now=p?p[0]===k&&p[1]===i:on&&(at==='garage'||i>0);
  return tile({k:k+i,now,on:()=>{if(own){Store.fit(S,k,i);arg.try=null;arg.last=k;api.click();keep()}else{arg.try=[k,i];arg.last=k}draw()}},k==='c'?coatPic(i,S.car):partPic(k,i),i?Store.PARTS[k].n[i]:'原廠',k==='c'?null:i?Store.PARTS[k].say(i):'沒有加成',own?(on?mark('裝備中','own'):i?mark('已擁有','own'):null):mark(coins(Store.cost(k,i))))}
@@ -124,22 +133,31 @@ function partFoot(f){
 
 /* ---------- something was won ---------- */
 function won(g){
- keep();api.fanfare();const[pic,name]=thing(g),box=$('gift'),acts=$('gA');$('gP').replaceChildren(pic);$('gP').className=g.car!=null?'wide':'';$('gN').textContent=name;
- const close=()=>{box.hidden=true;veil();draw();focus()},use=g.car!=null?['開這台',()=>{S.car=g.car}]:g.face?['換上',()=>{S.face=g.face;api.hello()}]:g.part?['裝上',()=>Store.fit(S,g.part[0],+g.part[1])]:null;
+ keep();api.fanfare();const[pic,name]=thing(g),box=$('gift'),acts=$('gA'),car=g.car??g.full;$('gP').replaceChildren(pic);$('gP').className=car!=null?'wide':'';$('gN').textContent=name;
+ const close=()=>{box.hidden=true;veil();draw();focus()},use=car!=null?car!==S.car&&['開這台',()=>{S.car=car}]:g.face?['換上',()=>{S.face=g.face;api.hello()}]:g.part?['裝上',()=>Store.fit(S,g.part[0],+g.part[1])]:null;
  acts.replaceChildren(use?h('button',{type:'button',cls:'go',on:()=>{use[1]();keep();close()}},use[0]):'',h('button',{type:'button',cls:use?'alt':'go',on:close},use?'先收著':'收下'));
  shut=close;draw();box.hidden=false;veil();acts.querySelector('button').focus()}
 const veil=()=>{$('veil').hidden=$('gift').hidden&&$('call').hidden}; // behind a card that wants an answer
 
-/* ---------- the trick: hold a car of the shop for half a minute, its card or the car itself, and it is yours ---------- */
-const HOLD=30,cars=()=>at==='shop'&&(arg.tab||'car')==='car';
-let press=null,spent=0; // press = {i: car, id: pointer, x, y: where, t: since when, left: seconds on show, tick: timer}, spent = its time is over: letting go must not push a button of the card
+/* ---------- the trick: hold what you do not have for ten seconds, and it is yours ---------- */
+const HOLD=10,view=()=>at+' '+(arg.tab||'');
+let press=null,spent=0; // press = {g: what is wanted, v: view, id: pointer, x, y: where, t: since when, left: seconds on show, tick: timer}, spent = its time is over: letting go must not push a button of the card
+/* what lies under the finger, as a gift: something of the lists, the coins or the bottles of the lobby, or the car on the stage. A car of the garage that is there already gets the best parts */
+function aim(e){
+ const el=e.target.closest('[data-k],#purse,#stage'),k=el?.dataset.k||'',own=at==='garage',t=arg.tab||'car',n=+k.slice(2),car=i=>i==null?null:own&&S.cars.includes(i)?{full:i}:{car:i};
+ if(el?.id==='purse')return e.clientX<$('pC').getBoundingClientRect().right+5?{coins:1e5}:{nitro:10};
+ if(at==='me'||at==='rank')return k==='up'?{tier:Store.tier(S.rank.n).i+1}:/^tier-\d$/.test(k)?{tier:+k.slice(5)}:null;
+ if(at==='event'){const d=k[0]==='d'?Store.week(S)[n]:k[0]==='q'&&!S.got.includes(k.slice(2))&&{g:Store.GOALS.find(g=>g.id===k.slice(2))?.give};return d&&d.st!=='got'?d.g:null}
+ if(at==='faces')return/^f-/.test(k)?{face:k.slice(2)}:null;if(!own&&at!=='shop')return null;
+ if(el?.id==='stage')return picked()?{part:picked().join('')}:own?t==='rig'?null:car(seen()??S.car):t==='car'?car(arg.pick):null;
+ return/^c-\d+$/.test(k)?car(n):/^[wreajc]\d$/.test(k)?{part:k}:/^f-/.test(k)?{face:k.slice(2)}:/^[no]-\d$/.test(k)?{nitro:Store.NITRO[n].n}:null}
 function drop(){if(press)clearInterval(press.tick);press=null;$('hold').hidden=true}
-function hold(e,i){if(press)return;if(!e.button&&cars()&&Store.CARS[i]&&!S.cars.includes(i))press={i,id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),left:0,tick:setInterval(held,100)}}
+function hold(e){if(press||e.button)return;const g=aim(e);if(g&&Store.lacks(S,g))press={g,v:view(),id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now(),left:0,tick:setInterval(held,100)}}
 function held(){
- const p=press,s=(performance.now()-p.t)/1000,left=Math.ceil(HOLD-s),e=$('hold');if(!cars()||api.G.mode!=='menu'||!$('gift').hidden||!$('call').hidden)return drop();
- if(s>=HOLD){drop();const g=Store.trick(S,p.i);if(g){spent=1;arg.pick=p.i;won(g)}return}
+ const p=press,s=(performance.now()-p.t)/1000,left=Math.ceil(HOLD-s),e=$('hold');if(p.v!==view()||api.G.mode!=='menu'||!$('gift').hidden||!$('call').hidden)return drop();
+ if(s>=HOLD){drop();const g=Store.trick(S,p.g);if(g){spent=1;if((g.car??g.full)!=null)arg.pick=arg.see=g.car??g.full;if(g.part){arg.try=null;arg.last=g.part[0]}if(g.tier!=null)api.hello();won(g)}return}
  if(s<1||left===p.left)return e.style.setProperty('--p',s/HOLD);
- p.left=left;e.firstChild.textContent=left;e.style.cssText=`--p:${s/HOLD};left:${Math.min(innerWidth-58,Math.max(58,p.x))}px;top:${Math.max(146,p.y)}px`;e.hidden=false;if(left<=5)api.click()}
+ p.left=left;e.firstChild.textContent=left;e.style.cssText=`--p:${s/HOLD};left:${Math.min(innerWidth-58,Math.max(58,p.x))}px;top:${p.y<146?p.y+186:p.y}px`;e.hidden=false;if(left<=5)api.click()} // the ring is above the finger, or below it at the upper edge
 
 /* ---------- moving between views ---------- */
 function top(){ // plate, purse and dots
@@ -168,6 +186,7 @@ function scene(){
  const base={look:Cars.word(S.car,kit()),hall:at==='rank'?drawn():at==='long'?api.DAY.road:api.G.track,f:[0,.42,0],yaw:-.72,fit:6.1,pitch:.085,turn:true};
  if(at==='event')return{...base,look:String(S.day.n<7?8:S.car)};
  if(at==='shop'&&(arg.tab||'car')==='car')return{...base,look:arg.pick===S.car?base.look:String(arg.pick??S.car)};
+ const see=seen();if(see!=null)return{...base,look:Cars.word(see,kit(see))};
  if(at==='garage'&&arg.tab==='rig')return{...base,look:'rig'+S.rig,fit:14.2,y:1.9};
  if(at==='garage'||at==='shop'){const p=picked(),k=p?p[0]:at==='garage'?arg.tab:arg.last,look=p?Cars.word(S.car,{...kit(),[p[0]]:p[1]}):base.look;
   if(k==='e'){const x=Cars.LIST[S.car].spec.eng;return{...base,look,f:[x,.8,0],yaw:x>0?-.72:2.25,fit:4,pitch:.4,turn:false}}
@@ -183,7 +202,7 @@ function init(save,a){
  const ic={bEvent:'event',bShop:'shop',bGarage:'garage',bFriends:'friends'};for(const i in ic){$(i).prepend(Art.icon(ic[i]));$(i).onclick=()=>go(ic[i])}
  $('me').onclick=()=>go('me');$('purse').onclick=()=>go('shop',{tab:'nitro'});$('pC').before(Art.icon('coin'));$('pB2').before(Art.icon('nitro'));$('back').prepend(Art.icon('back'));$('back').onclick=back;$('mBack').prepend(Art.icon('back'));$('mBack').onclick=back;
  $('bStart').onclick=()=>{api.click();go('mode')};$('mFree').onclick=()=>{api.click();go('free')};$('mRank').onclick=()=>{api.click();go('rank')};$('mLong').onclick=()=>{api.click();go('long')};
- const b=$('body'),mine=f=>e=>{if(press&&e.pointerId===press.id)f(e)};b.addEventListener('pointerdown',e=>{const k=e.target.closest('.tile')?.dataset.k;if(k?.startsWith('c-'))hold(e,+k.slice(2))});
+ const b=$('body'),mine=f=>e=>{if(press&&e.pointerId===press.id)f(e)};b.addEventListener('pointerdown',hold);$('purse').addEventListener('pointerdown',hold);
  addEventListener('pointermove',mine(e=>{if(!e.buttons||Math.hypot(e.clientX-press.x,e.clientY-press.y)>60)drop()}));for(const t of['pointerup','pointercancel'])addEventListener(t,mine(drop));addEventListener('blur',drop);document.addEventListener('visibilitychange',drop);
  b.addEventListener('touchmove',e=>{if(press&&e.cancelable&&performance.now()-press.t>400)e.preventDefault()},{passive:false});addEventListener('contextmenu',e=>{if(press)e.preventDefault()}); // a finger never lies quite still: the list must not run away under it
  addEventListener('pointerdown',()=>spent=0,true);addEventListener('click',e=>{if(spent&&e.detail){spent=0;e.stopPropagation()}},true);
